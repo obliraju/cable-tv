@@ -61,7 +61,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:9px 0 3px}
 </div>
 <button class="fab" id="add" aria-label="Add customer">+</button>
 <dialog id="dlg"><div id="dtitle" style="font-weight:800;font-size:19px"></div>
-<label>Name</label><input id="fn"><label>Street</label><select id="fs"></select><input id="fsn" placeholder="Type the new street name" style="display:none;margin-top:6px"><datalist id="sl"></datalist>
+<label>Name</label><input id="fn"><label>Street</label><input id="fs" placeholder="Type or pick a street" autocomplete="off"><input id="fsn" placeholder="Type the new street name" style="display:none;margin-top:6px"><datalist id="sl"></datalist>
 <label>Set-top box number</label><input id="fb"><label>Call number</label><input id="fp" type="tel"><label>WhatsApp number (if different from call number)</label><input id="fw" type="tel" placeholder="Leave empty to use the call number">
 <label>Package</label><select id="fk"><option value="110">₹110</option><option value="150">₹150</option><option value="250">₹250</option><option value="350">₹350 (HD)</option><option value="custom">Custom channels</option></select>
 <div id="cw" style="display:none"><label>Custom monthly amount (₹)</label><input id="fc" type="number" min="0"></div>
@@ -102,7 +102,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:9px 0 3px}
 <label>Alternative phone name (optional)</label><input id="ff_altn">
 <label>Alternative phone (optional)</label><input id="ff_alt" type="tel">
 <label>WhatsApp number (optional)</label><input id="ff_wa" type="tel" placeholder="Leave empty if no WhatsApp">
-<label>Street / area</label><select id="ff_st"></select><input id="ff_stn" placeholder="Type the new street name" style="display:none;margin-top:6px"><label>Plan (amount and speed)</label><select id="ff_pl"></select>
+<label>Street / area</label><input id="ff_st" placeholder="Type or pick a street" autocomplete="off"><input id="ff_stn" placeholder="Type the new street name" style="display:none;margin-top:6px"><label>Plan (amount and speed)</label><select id="ff_pl"></select>
 <div id="ff_np" style="display:none"><label>New plan name</label><input id="ff_pn"><label>Speed (e.g. 100 Mbps)</label><input id="ff_ps"><label>Monthly amount (₹)</label><input id="ff_pa" type="number" min="0"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="ff_sv" checked style="width:auto">Save this plan to the plan list</label></div>
 <label>Username (PPPoE)</label><input id="ff_user">
 <label>Password</label><input id="ff_pass">
@@ -294,15 +294,9 @@ function showPic(b,n,text,why){const o=el("div");o.style.cssText="position:fixed
  [b1,b2,d].forEach(k=>{k.style.cssText="width:100%;margin-top:8px"});x.append(b1,b2,d);o.append(x);(document.querySelector("dialog[open]")||document.body).append(o)}
 const waUrl=(n,t)=>/Android|iPhone|iPad/i.test(navigator.userAgent)?"https://wa.me/91"+n+(t?"?text="+encodeURIComponent(t):""):"https://web.whatsapp.com/send?phone=91"+n+(t?"&text="+encodeURIComponent(t):"");
 const CARD="background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:8px";
-function fillStreets(sel){const s=$("fs");s.textContent="";
- const names=[...new Set([...C.map(c=>c.street).filter(Boolean),...(sel?[sel]:[])])].sort();
- if(!names.includes("No street"))names.push("No street");
- names.forEach(n=>{const o=el("option",0,n);o.value=n;s.append(o)});
- const nw=el("option",0,"+ New street");nw.value="__new";s.append(nw);
- s.value=sel&&names.includes(sel)?sel:names[0];
- $("fsn").value="";$("fsn").style.display=s.value==="__new"?"":"none"}
-$("fs").onchange=()=>{$("fsn").style.display=$("fs").value==="__new"?"":"none"};
-const streetVal=()=>$("fs").value==="__new"?($("fsn").value.trim()||"No street"):($("fs").value||"No street");
+function fillStreets(sel){$("fs").value=sel||"";}
+
+const streetVal=()=>$("fs").value.trim()||"No street";
 let cdvC=null;
 const paidFor=(c,k)=>{const l=c.pays?.[k]||[];return c.paid?.[k]&&!l.length?bill(c):l.reduce((a,x)=>a+x.a,0)};
 function openCust(c){cdvC=c;const b=$("cdvb");b.textContent="";const bl=bill(c);
@@ -378,6 +372,25 @@ function renderFtth(){
   d.append(av,i,s,ac);d.style.cursor="pointer";d.onclick=e=>{if(!e.target.closest("button,a"))openFtth(c)};v.append(d)});
  if(!list.length)v.append(el("div","empty",base.length?"No customers found.":"No BSNL FTTH customers in this street yet."));
 }
+function allStreets(){return [...new Set([...C.map(x=>x.street),...F.map(x=>x.street),...(S.ftthStreets||[])].filter(Boolean))].sort()}
+function attachCombo(inp){
+ const w=el("div");w.style.cssText="position:relative";
+ inp.parentNode.insertBefore(w,inp);w.append(inp);
+ inp.style.paddingRight="44px";
+ const btn=el("button",0,"▾");btn.type="button";
+ btn.style.cssText="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:var(--pri);color:#fff;border-radius:8px;width:32px;height:28px;font-size:16px;cursor:pointer";
+ const pn=el("div");pn.style.cssText="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--bd);border-radius:12px;max-height:220px;overflow:auto;z-index:50;box-shadow:0 8px 24px #0005";
+ w.append(btn,pn);
+ const draw=q=>{pn.textContent="";const list=allStreets().filter(n=>!q||n.toLowerCase().includes(q.toLowerCase()));
+  if(!list.length)pn.append(el("div","mut","No saved streets match. Keep typing to add a new one."));
+  list.forEach(n=>{const o=el("div",0,n);o.style.cssText="padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--bd)";
+   o.onclick=()=>{inp.value=n;pn.style.display="none"};pn.append(o)})};
+ btn.onclick=e=>{e.preventDefault();if(pn.style.display==="none"){draw("");pn.style.display="block";inp.focus()}else pn.style.display="none"};
+ inp.addEventListener("input",()=>{draw(inp.value.trim());pn.style.display="block"});
+ inp.addEventListener("focus",()=>{draw(inp.value.trim());pn.style.display="block"});
+ inp.addEventListener("blur",()=>setTimeout(()=>pn.style.display="none",250));
+}
+attachCombo($("fs"));attachCombo($("ff_st"));attachCombo($("fs_name"));
 function openStreetForm(){$("fs_name").value="";$("fsdlg").showModal()}
 $("fs_cl").onclick=()=>$("fsdlg").close();
 $("fs_ok").onclick=()=>{const n=$("fs_name").value.trim();if(!n){$("fs_name").focus();return}
@@ -441,16 +454,13 @@ function openFtthForm(c){editFId=c?c.id:null;fLink=null;$("fdt").textContent=c?"
  src.value="";
  src.onchange=()=>{const v=src.value;if(!v)return;const id=v.slice(2),kind=v[0]==="c"?"c":"f";const r=(kind==="c"?C:F).find(x=>x.id===id);if(!r)return;
   fLink={kind,id,name:r.nick||r.name};
-  if(r.street){const s2=$("ff_st");if([...s2.options].some(o=>o.value===r.street)){s2.value=r.street;$("ff_stn").style.display="none"}}setv("ff_name",r.name);setv("ff_nick",r.nick||"");setv("ff_phone",r.phone);setv("ff_wa",r.wa||"");setv("ff_altn",r.altName);setv("ff_alt",r.altPhone);
+  if(r.street)$("ff_st").value=r.street;setv("ff_name",r.name);setv("ff_nick",r.nick||"");setv("ff_phone",r.phone);setv("ff_wa",r.wa||"");setv("ff_altn",r.altName);setv("ff_alt",r.altPhone);
   if(kind==="f"){setv("ff_land",r.landline);setv("ff_user",r.username);setv("ff_pass",r.password);setv("ff_wifi",r.wifi)}};
  const sts=[...new Set([...C.map(x=>x.street),...F.map(x=>x.street),...(S.ftthStreets||[])].filter(Boolean))].sort();
  if(!sts.includes("No street"))sts.push("No street");
  const sel0=c?.street||fstreet||"";if(sel0&&!sts.includes(sel0))sts.push(sel0);
- const st=$("ff_st");st.textContent="";sts.forEach(n=>{const o=el("option",0,n);o.value=n;st.append(o)});
- const nw2=el("option",0,"+ New street");nw2.value="__new";st.append(nw2);
- st.value=sel0&&sts.includes(sel0)?sel0:(sts[0]||"__new");
- $("ff_stn").value="";$("ff_stn").style.display=st.value==="__new"?"":"none";
- st.onchange=()=>{$("ff_stn").style.display=st.value==="__new"?"":"none"};
+ $("ff_st").value=sel0;
+
  $("fdlg").showModal()}
 $("ff_cancel").onclick=()=>$("fdlg").close();
 $("ff_save").onclick=()=>{const n=$("ff_name").value.trim();if(!n){$("ff_name").focus();return}
@@ -461,7 +471,7 @@ $("ff_save").onclick=()=>{const n=$("ff_name").value.trim();if(!n){$("ff_name").
  else if(pl.value!=="__cur"){const p=(S.ftthPlans||[])[+pl.value];if(p){plan=p.name;speed=p.speed;amt=p.amt}}
  const v=id=>$(id).value.trim();
  save({...old,id:editFId||undefined,kind:"ftth",name:n,nick:v("ff_nick"),landline:v("ff_land"),mac:v("ff_mac"),vlan:v("ff_vlan"),opt:v("ff_opt"),port:v("ff_port"),
-  phone:v("ff_phone"),altName:v("ff_altn"),altPhone:v("ff_alt"),wa:v("ff_wa"),username:v("ff_user"),password:$("ff_pass").value,wifi:$("ff_wifi").value,plan,speed,amt,street:$("ff_st").value==="__new"?($("ff_stn").value.trim()||"No street"):($("ff_st").value||"No street"),linked:fLink||old.linked||null,paid:old.paid||{}});
+  phone:v("ff_phone"),altName:v("ff_altn"),altPhone:v("ff_alt"),wa:v("ff_wa"),username:v("ff_user"),password:$("ff_pass").value,wifi:$("ff_wifi").value,plan,speed,amt,street:$("ff_st").value.trim()||"No street",linked:fLink||old.linked||null,paid:old.paid||{}});
  $("fdlg").close()};
 $("ff_del").onclick=()=>{if($("ff_del").dataset.s==="1"){fremove(editFId);$("fdlg").close()}else{$("ff_del").dataset.s="1";$("ff_del").textContent="Tap again to confirm"}};
 function openD(c){editId=c?c.id:null;$("dtitle").textContent=c?"Edit customer":"New customer";
