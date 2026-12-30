@@ -372,6 +372,56 @@ function renderFtth(){
   d.append(av,i,ac);d.style.cursor="pointer";d.onclick=e=>{if(!e.target.closest("button,a"))openFtth(c)};v.append(d)});
  if(!list.length)v.append(el("div","empty",base.length?"No customers found.":"No BSNL FTTH customers in this street yet."));
 }
+function allStreets(){return [...new Set([...C.map(x=>x.street),...F.map(x=>x.street),...(S.ftthStreets||[])].filter(Boolean))].sort()}
+function attachCombo(inp){
+ const w=el("div");w.style.cssText="position:relative";
+ inp.parentNode.insertBefore(w,inp);w.append(inp);
+ inp.style.paddingRight="44px";
+ const btn=el("button",0,"▾");btn.type="button";
+ btn.style.cssText="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:var(--pri);color:#fff;border-radius:8px;width:32px;height:28px;font-size:16px;cursor:pointer";
+ const pn=el("div");pn.style.cssText="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--bd);border-radius:12px;max-height:220px;overflow:auto;z-index:50;box-shadow:0 8px 24px #0005";
+ w.append(btn,pn);
+ const draw=q=>{pn.textContent="";const list=allStreets().filter(n=>!q||n.toLowerCase().includes(q.toLowerCase()));
+  if(!list.length)pn.append(el("div","mut","No saved streets match. Keep typing to add a new one."));
+  list.forEach(n=>{const o=el("div",0,n);o.style.cssText="padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--bd)";
+   o.onclick=()=>{inp.value=n;pn.style.display="none"};pn.append(o)})};
+ btn.onclick=e=>{e.preventDefault();if(pn.style.display==="none"){draw("");pn.style.display="block";inp.focus()}else pn.style.display="none"};
+ inp.addEventListener("input",()=>{draw(inp.value.trim());pn.style.display="block"});
+ inp.addEventListener("focus",()=>{draw(inp.value.trim());pn.style.display="block"});
+ inp.addEventListener("blur",()=>setTimeout(()=>pn.style.display="none",250));
+}
+attachCombo($("fs"));attachCombo($("ff_st"));attachCombo($("fs_name"));
+function openStreetForm(){$("fs_name").value="";$("fsdlg").showModal()}
+$("fs_cl").onclick=()=>$("fsdlg").close();
+$("fs_ok").onclick=()=>{const n=$("fs_name").value.trim();if(!n){$("fs_name").focus();return}
+ if(!(S.ftthStreets||[]).some(x=>x.toLowerCase()===n.toLowerCase())){S.ftthStreets=[...(S.ftthStreets||[]),n];savePlans()}
+ fstreet=n;$("fsdlg").close();render()};
+const LK="ctvLock";
+const lockCfg=()=>{try{return JSON.parse(localStorage.getItem(LK)||"null")}catch(e){return null}};
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function lockSupported(){return !!(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}
+function refreshLockBtn(){const on=!!lockCfg();$("lockTog").textContent=on?"🔒 Fingerprint lock: on (tap to turn off)":"🔓 Fingerprint lock: off (tap to turn on)"}
+async function enableLock(){
+ if(!(await lockSupported())){$("lockTxt").textContent="This device or browser has no fingerprint, face or screen-lock support.";return}
+ try{const id=crypto.getRandomValues(new Uint8Array(16));
+  const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:"Cable TV Manager"},user:{id,name:"owner",displayName:"Cable TV Manager"},pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required"},timeout:60000}});
+  localStorage.setItem(LK,JSON.stringify({id:b64(cred.rawId)}));$("lockTxt").textContent="Lock is on for this device.";refreshLockBtn()
+ }catch(e){$("lockTxt").textContent="Lock not turned on ("+(e.name||"cancelled")+")."}
+}
+$("lockTog").onclick=async()=>{if(lockCfg()){localStorage.removeItem(LK);$("lockTxt").textContent="Lock turned off for this device.";refreshLockBtn()}else{await enableLock()}};
+function maybeLock(){if(!lockCfg())return;$("lockscr").style.display="grid";$("lockMsg").textContent=""}
+function hideLock(){$("lockscr").style.display="none"}
+async function unlockNow(){
+ const cfg=lockCfg();if(!cfg)return hideLock();
+ try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:"public-key",id:unb64(cfg.id)}],userVerification:"required",timeout:60000}});hideLock()}
+ catch(e){$("lockMsg").textContent="Not recognised. Try again, or sign out and sign in with your password."}
+}
+$("unlockBtn").onclick=unlockNow;
+$("lockOut").onclick=()=>{localStorage.removeItem(LK);hideLock();try{firebase.auth().signOut()}catch(e){}};
+let hiddenAt=0;
+document.addEventListener("visibilitychange",()=>{if(document.hidden){hiddenAt=Date.now()}else if(hiddenAt&&Date.now()-hiddenAt>60000&&db){hiddenAt=0;maybeLock()}});
+refreshLockBtn();
 function histBlocks(c,b,bl){
  const keys=[...new Set([...Object.keys(c.pays||{}),...Object.keys(c.paid||{}),ym()])].sort().reverse();
  keys.forEach(k=>{const got=paidFor(c,k),st=bl>0&&got>=bl?"PAID":got>0?"PART PAID":"UNPAID";
