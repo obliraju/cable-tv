@@ -103,8 +103,8 @@ label{display:block;font-size:13px;color:var(--mut);margin:9px 0 3px}
 <label>Alternative phone name (optional)</label><input id="ff_altn">
 <label>Alternative phone (optional)</label><input id="ff_alt" type="tel">
 <label>WhatsApp number (optional)</label><input id="ff_wa" type="tel" placeholder="Leave empty if no WhatsApp">
-<label>Street / area</label><input id="ff_st" placeholder="Type or pick a street" autocomplete="off"><input id="ff_stn" placeholder="Type the new street name" style="display:none;margin-top:6px"><label>Plan and speed</label><select id="ff_pl"></select>
-<div id="ff_np" style="display:none"><label>New plan name</label><input id="ff_pn"><label>Speed (e.g. 100 Mbps)</label><input id="ff_ps"><input id="ff_pa" type="hidden"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="ff_sv" checked style="width:auto">Save this plan to the plan list</label></div>
+<label>Street / area</label><input id="ff_st" placeholder="Type or pick a street" autocomplete="off"><input id="ff_stn" placeholder="Type the new street name" style="display:none;margin-top:6px"><label>Plan (amount and speed)</label><select id="ff_pl"></select>
+<div id="ff_np" style="display:none"><label>New plan name</label><input id="ff_pn"><label>Speed (e.g. 100 Mbps)</label><input id="ff_ps"><label>Monthly amount (₹)</label><input id="ff_pa" type="number" min="0"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="ff_sv" checked style="width:auto">Save this plan to the plan list</label></div>
 <label>Username (PPPoE)</label><input id="ff_user">
 <label>Password</label><input id="ff_pass">
 <label>WiFi password</label><input id="ff_wifi">
@@ -208,7 +208,7 @@ $("rem").onclick=()=>{const L=$("rl");L.textContent="";const u=C.filter(c=>(!str
   L.append(r)});$("rdlg").showModal()};
 $("rcl").onclick=()=>$("rdlg").close();
 let km=[];
-function qmatch(){const d=$("kp").value.replace(/\D/g,"").slice(-10);km=d.length>=10?C.filter(c=>(c.phone||"").replace(/\D/g,"").slice(-10)===d||waNum(c)===d):[];
+function qmatch(){const d=$("kp").value.replace(/\D/g,"").slice(-10);km=d.length>=10?[...C,...F].filter(c=>(c.phone||"").replace(/\D/g,"").slice(-10)===d||waNum(c)===d):[];
  const s=$("km");s.textContent="";km.forEach((c,i)=>{const o=el("option",0,c.name+" · "+(c.street||"FTTH")+" · due "+inr(Math.max(bill(c)-paidAmt(c),0)));o.value=i;s.append(o)});
  $("kt").textContent=d.length<10?"Enter the 10-digit number":km.length?"":"No customer with this number";
  if(km.length)$("ka").value=Math.max(bill(km[0])-paidAmt(km[0]),0)}
@@ -225,8 +225,8 @@ $("rc").onclick=()=>{$("rt").value="";$("rr").textContent="";rm=[];$("cdlg").sho
 $("ccl").onclick=()=>$("cdlg").close();
 $("cmt").onclick=()=>{const R=$("rr");R.textContent="";rm=[];
  $("rt").value.split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(line=>{
-  let c=null;const m=line.match(/CT([A-Z0-9]{5})/i);if(m)c=C.find(x=>code(x)===m[1].toUpperCase())||null;
-  if(!c){for(const n of (line.match(/\d{10}/g)||[])){const f=C.filter(x=>waNum(x)===n||(x.phone||"").replace(/\D/g,"").slice(-10)===n);if(f.length===1){c=f[0];break}}}
+  let c=null;const m=line.match(/CT([A-Z0-9]{5})/i);if(m)c=[...C,...F].find(x=>code(x)===m[1].toUpperCase())||null;
+  if(!c){for(const n of (line.match(/\d{10}/g)||[])){const f=[...C,...F].filter(x=>waNum(x)===n||(x.phone||"").replace(/\D/g,"").slice(-10)===n);if(f.length===1){c=f[0];break}}}
   const t=line.replace(/CT[A-Z0-9]{5}/ig,"").replace(/\d{10,}/g,""),am=t.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)/i)||t.match(/\b(\d{2,5}(?:\.\d+)?)\b/);
   const a=am?Math.round(parseFloat(am[1].replace(/,/g,""))):0,dup=c&&(c.pays?.[ym()]||[]).some(x=>x.r===line),row=el("div","row");
   if(c&&a>0&&!dup){const cb=el("input");cb.type="checkbox";cb.checked=true;cb.style.width="auto";rm.push({c,a,line,cb,f:(line.match(/\d{10}/)||[""])[0]});row.append(cb,el("span",0,c.name+" · "+inr(a)+" ← "+line.slice(0,60)))}
@@ -344,34 +344,85 @@ function renderFtth(){
  const q=$("q").value.toLowerCase().trim(),v=$("view");v.textContent="";
  const base=fstreet?F.filter(c=>(c.street||"No street")===fstreet):F;
  $("title").textContent=fstreet?"🏠 "+fstreet:"🌐 BSNL FTTH";$("back").style.display=fstreet?"":"none";$("tabs").style.display="none";
- $("lbl").textContent="BSNL FTTH customer list"+(fstreet?" · "+fstreet:"");
- $("got").textContent=base.length+" customer"+(base.length===1?"":"s");
- $("pb").style.width="0%";
- $("stats").textContent="";[["Customers",base.length],["Streets",new Set([...F.map(c=>c.street||"No street"),...(S.ftthStreets||[])]).size]].forEach(([k,n])=>{const s=el("div","chip");s.append(el("b",0,n),el("span",0,k));$("stats").append(s)});
+ const tot=base.reduce((s,c)=>s+bill(c),0),got=base.reduce((s,c)=>s+Math.min(paidAmt(c),bill(c)),0);
+ $("lbl").textContent="FTTH collected this month"+(fstreet?" · "+fstreet:"");$("got").textContent=inr(got)+" / "+inr(tot);
+ $("pb").style.width=(tot?Math.round(got/tot*100):0)+"%";
+ $("stats").textContent="";[["Customers",base.length],["Paid",base.filter(isPaid).length],["Pending",inr(tot-got)]].forEach(([k,n])=>{const s=el("div","chip");s.append(el("b",0,n),el("span",0,k));$("stats").append(s)});
  if(!fstreet&&!q){
   const m={};F.forEach(c=>{(m[c.street||"No street"]??=[]).push(c)});(S.ftthStreets||[]).forEach(n=>{if(!m[n])m[n]=[]});
   const g=el("div","grid");
-  Object.keys(m).sort().forEach(k=>{const a=m[k],d=el("div","st");
+  Object.keys(m).sort().forEach(k=>{const a=m[k],p=a.filter(isPaid).length,t=a.reduce((s,c)=>s+bill(c),0),d=el("div","st");
    d.style.background="linear-gradient(135deg,"+GR[hs(k)%GR.length]+")";
-   d.append(el("div","n","🏠 "+k),el("div","sub",a.length+" customer"+(a.length===1?"":"s")));
+   const b=el("div","bar"),i=el("i");i.style.width=Math.round(p/a.length*100)+"%";b.append(i);
+   d.append(el("div","n","🏠 "+k),el("div","a",inr(t)),b,el("div","sub",a.length+" customers · "+p+" paid · "+(a.length-p)+" pending"));
    d.onclick=()=>{fstreet=k;render()};g.append(d)});
-  v.append(g);
-  if(!Object.keys(m).length)v.append(el("div","empty","No streets yet.\nTap + to create a street, then open it and tap + to add customers."));
+  v.append(g);if(!Object.keys(m).length)v.append(el("div","empty","No streets yet.\nTap + to create a street, then open it and tap + to add customers."));
   return;
  }
  const list=base.filter(c=>!q||[c.name,c.nick,c.landline,c.phone,c.mac,c.username,c.wa,c.plan,c.street].join(" ").toLowerCase().includes(q)).sort((a,b)=>(a.nick||a.name).localeCompare(b.nick||b.name));
  list.forEach(c=>{
-  const d=el("div","cust"),av=el("div","av",(c.nick||c.name).trim()[0]?.toUpperCase()||"?");
-  d.style.borderLeftColor="var(--pri)";
+  const p=isPaid(c),d=el("div","cust"+(p?" p":"")),av=el("div","av",(c.nick||c.name).trim()[0]?.toUpperCase()||"?");
   av.style.background="linear-gradient(135deg,"+GR[hs(c.name)%GR.length]+")";
   const i=el("div","info");i.append(el("div","nm",c.nick||c.name),el("div","mut","☎ "+(c.landline||"no landline")+" · "+(c.phone||"-")+(!fstreet&&c.street?" · "+c.street:"")));
   const pk=el("span","pk",(c.speed||"Plan")+(c.plan?" · "+c.plan:""));pk.style.background="#3b82f6";const pl=el("div");pl.append(pk);i.append(pl);
+  const s=el("div","side"),tg=el("button","pay",p?"✓ PAID":paidAmt(c)>0?"PART PAID":"UNPAID");
+  tg.onclick=()=>openPay(c);s.append(el("div","amt",inr(bill(c))),tg);if(!p&&paidAmt(c)>0)s.append(el("div","mut","Due "+inr(bill(c)-paidAmt(c))));
   const ac=el("div","act");
   if(c.phone){const a=el("a",0,"📞");a.href="tel:"+c.phone.replace(/\D/g,"");ac.append(a)}
-  if(fw(c)){const w=el("a",0,"💬");w.href=waUrl(fw(c),"");w.target="_blank";w.rel="noopener";ac.append(w)}
-  d.append(av,i,ac);d.style.cursor="pointer";d.onclick=e=>{if(!e.target.closest("button,a"))openFtth(c)};v.append(d)});
+  if(fw(c)){const w=el("a",0,"💬");w.href=waUrl(fw(c),fMsg(c,bill(c)-paidAmt(c)));w.target="_blank";w.rel="noopener";ac.append(w)}
+  d.append(av,i,s,ac);d.style.cursor="pointer";d.onclick=e=>{if(!e.target.closest("button,a"))openFtth(c)};v.append(d)});
  if(!list.length)v.append(el("div","empty",base.length?"No customers found.":"No BSNL FTTH customers in this street yet."));
 }
+function allStreets(){return [...new Set([...C.map(x=>x.street),...F.map(x=>x.street),...(S.ftthStreets||[])].filter(Boolean))].sort()}
+function attachCombo(inp){
+ const w=el("div");w.style.cssText="position:relative";
+ inp.parentNode.insertBefore(w,inp);w.append(inp);
+ inp.style.paddingRight="44px";
+ const btn=el("button",0,"▾");btn.type="button";
+ btn.style.cssText="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:var(--pri);color:#fff;border-radius:8px;width:32px;height:28px;font-size:16px;cursor:pointer";
+ const pn=el("div");pn.style.cssText="display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--bd);border-radius:12px;max-height:220px;overflow:auto;z-index:50;box-shadow:0 8px 24px #0005";
+ w.append(btn,pn);
+ const draw=q=>{pn.textContent="";const list=allStreets().filter(n=>!q||n.toLowerCase().includes(q.toLowerCase()));
+  if(!list.length)pn.append(el("div","mut","No saved streets match. Keep typing to add a new one."));
+  list.forEach(n=>{const o=el("div",0,n);o.style.cssText="padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--bd)";
+   o.onclick=()=>{inp.value=n;pn.style.display="none"};pn.append(o)})};
+ btn.onclick=e=>{e.preventDefault();if(pn.style.display==="none"){draw("");pn.style.display="block";inp.focus()}else pn.style.display="none"};
+ inp.addEventListener("input",()=>{draw(inp.value.trim());pn.style.display="block"});
+ inp.addEventListener("focus",()=>{draw(inp.value.trim());pn.style.display="block"});
+ inp.addEventListener("blur",()=>setTimeout(()=>pn.style.display="none",250));
+}
+attachCombo($("fs"));attachCombo($("ff_st"));attachCombo($("fs_name"));
+const LK="ctvLock";
+const lockCfg=()=>{try{return JSON.parse(localStorage.getItem(LK)||"null")}catch(e){return null}};
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function lockSupported(){return !!(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}
+function refreshLockBtn(){const on=!!lockCfg();$("lockTog").textContent=on?"🔒 Fingerprint lock: on (tap to turn off)":"🔓 Fingerprint lock: off (tap to turn on)"}
+async function enableLock(){
+ if(!(await lockSupported())){$("lockTxt").textContent="This device or browser has no fingerprint, face or screen-lock support.";return}
+ try{const id=crypto.getRandomValues(new Uint8Array(16));
+  const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:"Cable TV Manager"},user:{id,name:"owner",displayName:"Cable TV Manager"},pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required"},timeout:60000}});
+  localStorage.setItem(LK,JSON.stringify({id:b64(cred.rawId)}));$("lockTxt").textContent="Lock is on for this device.";refreshLockBtn()
+ }catch(e){$("lockTxt").textContent="Lock not turned on ("+(e.name||"cancelled")+")."}
+}
+$("lockTog").onclick=async()=>{if(lockCfg()){localStorage.removeItem(LK);$("lockTxt").textContent="Lock turned off for this device.";refreshLockBtn()}else{await enableLock()}};
+function maybeLock(){if(!lockCfg())return;$("lockscr").style.display="grid";$("lockMsg").textContent=""}
+function hideLock(){$("lockscr").style.display="none"}
+async function unlockNow(){
+ const cfg=lockCfg();if(!cfg)return hideLock();
+ try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:"public-key",id:unb64(cfg.id)}],userVerification:"required",timeout:60000}});hideLock()}
+ catch(e){$("lockMsg").textContent="Not recognised. Try again, or sign out and sign in with your password."}
+}
+$("unlockBtn").onclick=unlockNow;
+$("lockOut").onclick=()=>{localStorage.removeItem(LK);hideLock();try{firebase.auth().signOut()}catch(e){}};
+let hiddenAt=0;
+document.addEventListener("visibilitychange",()=>{if(document.hidden){hiddenAt=Date.now()}else if(hiddenAt&&Date.now()-hiddenAt>60000&&db){hiddenAt=0;maybeLock()}});
+refreshLockBtn();
+function openStreetForm(){$("fs_name").value="";$("fsdlg").showModal()}
+$("fs_cl").onclick=()=>$("fsdlg").close();
+$("fs_ok").onclick=()=>{const n=$("fs_name").value.trim();if(!n){$("fs_name").focus();return}
+ if(!(S.ftthStreets||[]).some(x=>x.toLowerCase()===n.toLowerCase())){S.ftthStreets=[...(S.ftthStreets||[]),n];savePlans()}
+ fstreet=n;$("fsdlg").close();render()};
 function histBlocks(c,b,bl){
  const keys=[...new Set([...Object.keys(c.pays||{}),...Object.keys(c.paid||{}),ym()])].sort().reverse();
  keys.forEach(k=>{const got=paidFor(c,k),st=bl>0&&got>=bl?"PAID":got>0?"PART PAID":"UNPAID";
@@ -383,7 +434,7 @@ function histBlocks(c,b,bl){
   (c.pays?.[k]||[]).forEach(x=>{const d=el("div","mut",inr(x.a)+" · "+x.m+" · "+new Date(x.t).toLocaleDateString("en-IN")+(x.f?" · from "+x.f:""));d.style.fontSize="13px";m.append(d)});
   b.append(m)});
 }
-function openFtth(c){fC=c;$("fdvPay").style.display="none";const b=$("fdvb");b.textContent="";const bl=bill(c);
+function openFtth(c){fC=c;const b=$("fdvb");b.textContent="";const bl=bill(c);
  const head=el("div");head.style.cssText="display:flex;align-items:center;gap:12px";
  const av=el("div","av",(c.nick||c.name).trim()[0]?.toUpperCase()||"?");av.style.background="linear-gradient(135deg,"+GR[hs(c.name)%GR.length]+")";
  const t=el("div");t.style.flex="1";t.append(el("div","nm",c.nick||c.name),el("div","mut",(c.nick?c.name+" · ":"")+"☎ "+(c.landline||"no landline")+" · "+(c.street||"No street")));
@@ -396,13 +447,16 @@ function openFtth(c){fC=c;$("fdvPay").style.display="none";const b=$("fdvb");b.t
  sec("Connection",[["MAC ID",c.mac],["VLAN ID",c.vlan],["Optical power",c.opt?c.opt+" dBm":""],["Port number",c.port]]);
  sec("Account",[["Username",c.username],["Password",c.password,true],["WiFi password",c.wifi,true]]);
  sec("Contact",[["Phone",c.phone],["Alternative",c.altPhone?(c.altName?c.altName+" · ":"")+c.altPhone:""],["WhatsApp",c.wa]]);
- sec("Plan",[["Plan",c.plan],["Speed",c.speed]]);
+ sec("Plan",[["Plan",c.plan],["Speed",c.speed],["Monthly amount",inr(bl)]]);
  if(c.linked){const l=el("div","mut","🔗 Same person as "+(c.linked.kind==="c"?"cable customer ":"FTTH customer ")+c.linked.name);l.style.marginTop="8px";b.append(l)}
  const acts=el("div","row");acts.style.cssText="margin-top:10px;flex-wrap:wrap";
  if(c.phone){const a=el("a","btn sec","📞 Call");a.href="tel:"+c.phone.replace(/\D/g,"");a.style.textDecoration="none";acts.append(a)}
- if(fw(c)){const w=el("a","btn sec","💬 WhatsApp");w.href=waUrl(fw(c),"");w.target="_blank";w.rel="noopener";w.style.textDecoration="none";acts.append(w)}
-  b.append(acts);
-  $("fdv").showModal()}
+ if(fw(c)){const w=el("a","btn sec","💬 WhatsApp");w.href=waUrl(fw(c),fMsg(c,bl-paidFor(c,ym())));w.target="_blank";w.rel="noopener";w.style.textDecoration="none";acts.append(w)}
+ if(fw(c)&&paidFor(c,ym())<bl){const q=el("button","btn sec","🧾 Send QR");q.onclick=()=>sendQR(c,bl-paidFor(c,ym()));acts.append(q)}
+ b.append(acts);
+ const hh=el("div","","Payment history");hh.style.cssText="font-weight:800;font-size:16px;margin:12px 0 2px";b.append(hh);
+ histBlocks(c,b,bl);
+ $("fdv").showModal()}
 $("fdvPay").onclick=()=>{$("fdv").close();openPay(fC)};
 $("fdvEdit").onclick=()=>{$("fdv").close();openFtthForm(fC)};
 $("fdvX").onclick=()=>$("fdv").close();
@@ -411,10 +465,10 @@ function openFtthForm(c){editFId=c?c.id:null;fLink=null;$("fdt").textContent=c?"
  setv("ff_name",c?.name);setv("ff_nick",c?.nick);setv("ff_land",c?.landline);setv("ff_mac",c?.mac);setv("ff_vlan",c?.vlan);setv("ff_opt",c?.opt);setv("ff_port",c?.port);
  setv("ff_phone",c?.phone);setv("ff_altn",c?.altName);setv("ff_alt",c?.altPhone);setv("ff_wa",c?.wa);setv("ff_user",c?.username);setv("ff_pass",c?.password);setv("ff_wifi",c?.wifi);
  const pl=$("ff_pl");pl.textContent="";const plans=S.ftthPlans||[];
- plans.forEach((p,i)=>{const o=el("option",0,p.name+(p.speed?" · "+p.speed:""));o.value=String(i);pl.append(o)});
+ plans.forEach((p,i)=>{const o=el("option",0,p.name+" · "+p.speed+" · ₹"+p.amt);o.value=String(i);pl.append(o)});
  let sel=null;
  if(c?.plan){const i=plans.findIndex(p=>p.name===c.plan&&p.amt===c.amt&&p.speed===c.speed);
-  if(i>=0)sel=String(i);else{const o=el("option",0,"Current: "+c.plan+(c.speed?" · "+c.speed:""));o.value="__cur";pl.append(o);sel="__cur"}}
+  if(i>=0)sel=String(i);else{const o=el("option",0,"Current: "+c.plan+(c.speed?" · "+c.speed:"")+" · ₹"+(c.amt||0));o.value="__cur";pl.append(o);sel="__cur"}}
  const nw=el("option",0,"+ New plan (type details)");nw.value="__new";pl.append(nw);
  pl.value=sel||(plans.length?"0":"__new");
  const sync=()=>{$("ff_np").style.display=pl.value==="__new"?"":"none"};
