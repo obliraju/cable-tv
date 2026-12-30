@@ -472,9 +472,9 @@ render();
   if(!u){db=null;$("login").style.display="grid";$("sync").textContent="Signed out";return}
   $("login").style.display="none";db=fs;maybeLock();
   const t=setTimeout(()=>{$("sync").textContent="Slow…"},10000);
-  un.push(fs.collection("ftth").onSnapshot(q=>{F=q.docs.map(d=>({...d.data(),id:d.id}));$("sync").textContent=q.metadata.fromCache?"● Synced (offline copy)":"● Synced";render()}));
-  un.push(fs.doc("settings/main").onSnapshot(x=>{$("sync").textContent="● Synced";if(x.exists){S=x.data();render()}}));
-  un.push(fs.collection("customers").onSnapshot(q=>{clearTimeout(t);C=q.docs.map(d=>({...d.data(),id:d.id}));$("sync").textContent="● Synced";render()},()=>{clearTimeout(t);$("sync").textContent="⚠ Sync error"}));
+  un.push(fs.collection("ftth").onSnapshot(q=>{$("sync").textContent=q.metadata.fromCache?"● Synced (offline copy)":"● Synced";F=q.docs.map(d=>({...d.data(),id:d.id}));try{render()}catch(e){$("sync").textContent="⚠ display error: "+(e.message||e)}}));
+  un.push(fs.doc("settings/main").onSnapshot(x=>{$("sync").textContent="● Synced";if(x.exists){S=x.data();try{render()}catch(e){$("sync").textContent="⚠ display error: "+(e.message||e)}}}));
+  un.push(fs.collection("customers").onSnapshot(q=>{clearTimeout(t);C=q.docs.map(d=>({...d.data(),id:d.id}));$("sync").textContent="● Synced";try{render()}catch(e){$("sync").textContent="⚠ display error: "+(e.message||e)}},()=>{clearTimeout(t);$("sync").textContent="⚠ Sync error"}));
  });
 })();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
