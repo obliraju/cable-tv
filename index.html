@@ -60,7 +60,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:9px 0 3px}
 </div>
 <button class="fab" id="add" aria-label="Add customer">+</button>
 <dialog id="dlg"><div id="dtitle" style="font-weight:800;font-size:19px"></div>
-<label>Name</label><input id="fn"><label>Street</label><input id="fs" list="sl"><datalist id="sl"></datalist>
+<label>Name</label><input id="fn"><label>Street</label><select id="fs"></select><input id="fsn" placeholder="Type the new street name" style="display:none;margin-top:6px"><datalist id="sl"></datalist>
 <label>Set-top box number</label><input id="fb"><label>Call number</label><input id="fp" type="tel"><label>WhatsApp number (if different from call number)</label><input id="fw" type="tel" placeholder="Leave empty to use the call number">
 <label>Package</label><select id="fk"><option value="110">₹110</option><option value="150">₹150</option><option value="250">₹250</option><option value="350">₹350 (HD)</option><option value="custom">Custom channels</option></select>
 <div id="cw" style="display:none"><label>Custom monthly amount (₹)</label><input id="fc" type="number" min="0"></div>
@@ -86,6 +86,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:9px 0 3px}
 <div class="row" style="margin:10px 0"><button class="btn sec" id="cmt">Find matches</button></div><div id="rr" style="max-height:30vh;overflow:auto"></div>
 <div class="row" style="margin:10px 0 0"><button class="btn" id="cok2">✓ Add selected</button><button class="btn sec" id="ccl">Close</button></div></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<dialog id="cdv" style="max-height:88vh;overflow:auto"><div id="cdvb"></div><div class="row" style="margin:14px 0 0;flex-wrap:wrap"><button class="btn" id="cdvPay">💰 Record payment</button><button class="btn sec" id="cdvEdit">✎ Edit</button><button class="btn sec" id="cdvX">Close</button></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
 let C=[],street=null,db=null,editId=null,flt="all";
@@ -141,7 +142,7 @@ function render(){
   const ac=el("div","act");
   if(c.phone||c.wa){const ph=(c.phone||"").replace(/\D/g,""),a=el("a",0,"📞");a.href="tel:"+ph;const w=el("a",0,"💬");w.href="https://wa.me/91"+waNum(c)+"?text="+encodeURIComponent(msg(c));w.title=p?"Send receipt":"Send QR to pay";if(!p&&(S.upi||S.qr))w.onclick=e=>{e.preventDefault();sendQR(c,bill(c)-paidAmt(c))};w.target="_blank";w.rel="noopener";if(ph)ac.append(a);if(waNum(c))ac.append(w)}
   const ed=el("button",0,"✎");ed.onclick=()=>openD(c);ac.append(ed);
-  d.append(av,i,s,ac);v.append(d)});
+  d.append(av,i,s,ac);d.style.cursor="pointer";d.onclick=e=>{if(!e.target.closest("button,a"))openCust(c)};v.append(d)});
  if(!list.length)v.append(el("div","empty","No customers found."));
  $("sl").textContent="";[...new Set(C.map(c=>c.street).filter(Boolean))].forEach(s=>{const o=el("option");o.value=s;$("sl").append(o)});
 }
@@ -269,15 +270,56 @@ function showPic(b,n,text,why){const o=el("div");o.style.cssText="position:fixed
  b1.onclick=()=>open("");b2.onclick=()=>open(text);d.onclick=()=>o.remove();
  [b1,b2,d].forEach(k=>{k.style.cssText="width:100%;margin-top:8px"});x.append(b1,b2,d);o.append(x);(document.querySelector("dialog[open]")||document.body).append(o)}
 const waUrl=(n,t)=>/Android|iPhone|iPad/i.test(navigator.userAgent)?"https://wa.me/91"+n+(t?"?text="+encodeURIComponent(t):""):"https://web.whatsapp.com/send?phone=91"+n+(t?"&text="+encodeURIComponent(t):"");
+const CARD="background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:8px";
+function fillStreets(sel){const s=$("fs");s.textContent="";
+ const names=[...new Set([...C.map(c=>c.street).filter(Boolean),...(sel?[sel]:[])])].sort();
+ if(!names.includes("No street"))names.push("No street");
+ names.forEach(n=>{const o=el("option",0,n);o.value=n;s.append(o)});
+ const nw=el("option",0,"+ New street");nw.value="__new";s.append(nw);
+ s.value=sel&&names.includes(sel)?sel:names[0];
+ $("fsn").value="";$("fsn").style.display=s.value==="__new"?"":"none"}
+$("fs").onchange=()=>{$("fsn").style.display=$("fs").value==="__new"?"":"none"};
+const streetVal=()=>$("fs").value==="__new"?($("fsn").value.trim()||"No street"):($("fs").value||"No street");
+let cdvC=null;
+const paidFor=(c,k)=>{const l=c.pays?.[k]||[];return c.paid?.[k]&&!l.length?bill(c):l.reduce((a,x)=>a+x.a,0)};
+function openCust(c){cdvC=c;const b=$("cdvb");b.textContent="";const bl=bill(c);
+ const head=el("div");head.style.cssText="display:flex;align-items:center;gap:12px";
+ const av=el("div","av",c.name.trim()[0]?.toUpperCase()||"?");av.style.background="linear-gradient(135deg,"+GR[hs(c.name)%GR.length]+")";
+ const t=el("div");t.style.flex="1";t.append(el("div","nm",c.name),el("div","mut","CT"+code(c)+" · "+(c.street||"No street")));
+ head.append(av,t);b.append(head);
+ const info=el("div");info.style.cssText=CARD+";margin-top:12px;font-size:14px;line-height:1.7";
+ [["Call number",c.phone||"-"],["WhatsApp",c.wa||c.phone||"-"],["Set-top box",c.stb||"-"],["Package",c.pkg==="custom"?"Custom":"₹"+c.pkg+(c.pkg==="350"?" HD":"")],["Monthly bill",inr(bl)+(+c.discount?" (after −"+inr(+c.discount)+" node discount)":"")]].forEach(([k,v])=>{const r=el("div");r.append(el("span","mut",k+": "),el("span","",v));info.append(r)});
+ b.append(info);
+ const acts=el("div","row");acts.style.cssText="margin-top:6px;flex-wrap:wrap";
+ if(c.phone){const a=el("a","btn sec","📞 Call");a.href="tel:"+c.phone.replace(/\D/g,"");a.style.textDecoration="none";acts.append(a)}
+ if(waNum(c)&&paidFor(c,ym())<bl){const q=el("button","btn sec","💬 Send QR");q.onclick=()=>sendQR(c,bl-paidFor(c,ym()));acts.append(q)}
+ b.append(acts);
+ const hh=el("div","","Payment history");hh.style.cssText="font-weight:800;font-size:16px;margin:12px 0 2px";b.append(hh);
+ b.append(el("div","mut","Older months show the current bill, because past bill amounts aren't saved."));
+ const keys=[...new Set([...Object.keys(c.pays||{}),...Object.keys(c.paid||{}),ym()])].sort().reverse();
+ keys.forEach(k=>{const got=paidFor(c,k),st=bl>0&&got>=bl?"PAID":got>0?"PART PAID":"UNPAID";
+  const m=el("div");m.style.cssText=CARD;
+  const top=el("div");top.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:8px";
+  const pill=el("span",0,st);pill.style.cssText="padding:2px 10px;border-radius:99px;color:#fff;font-weight:700;font-size:12px;background:"+(st==="PAID"?"var(--ok)":st==="UNPAID"?"var(--bad)":"#f59e0b");
+  top.append(el("b","",new Date(k+"-01").toLocaleString("en-IN",{month:"long",year:"numeric"})),pill);m.append(top);
+  m.append(el("div","mut",inr(got)+" paid of "+inr(bl)+(st!=="PAID"?" · due "+inr(Math.max(bl-got,0)):"")));
+  const pl=c.pays?.[k]||[];
+  pl.forEach(x=>{const d=el("div","mut",inr(x.a)+" · "+x.m+" · "+new Date(x.t).toLocaleDateString("en-IN")+(x.f?" · from "+x.f:""));d.style.fontSize="13px";m.append(d)});
+  if(!pl.length&&c.paid?.[k])m.append(el("div","mut","Marked paid (no amount details)"));
+  b.append(m)});
+ $("cdv").showModal()}
+$("cdvPay").onclick=()=>{$("cdv").close();openPay(cdvC)};
+$("cdvEdit").onclick=()=>{$("cdv").close();openD(cdvC)};
+$("cdvX").onclick=()=>$("cdv").close();
 function openD(c){editId=c?c.id:null;$("dtitle").textContent=c?"Edit customer":"New customer";
- $("fn").value=c?.name||"";$("fs").value=c?.street||street||"";$("fb").value=c?.stb||"";$("fp").value=c?.phone||"";$("fw").value=c?.wa||"";
+ $("fn").value=c?.name||"";fillStreets(c?.street||street||"");$("fb").value=c?.stb||"";$("fp").value=c?.phone||"";$("fw").value=c?.wa||"";
  $("fk").value=c?.pkg||"150";$("fc").value=c?.custom||"";$("fd").value=c?.discount||0;
  $("cw").style.display=$("fk").value==="custom"?"":"none";$("del").style.display=c?"":"none";$("dlg").showModal()}
 $("fk").onchange=()=>$("cw").style.display=$("fk").value==="custom"?"":"none";
 $("add").onclick=()=>openD();$("cancel").onclick=()=>$("dlg").close();
 $("save").onclick=()=>{const n=$("fn").value.trim();if(!n){$("fn").focus();return}
  const old=C.find(x=>x.id===editId)||{};
- save({...old,id:editId||undefined,name:n,street:$("fs").value.trim()||"No street",stb:$("fb").value.trim(),phone:$("fp").value.trim(),wa:$("fw").value.trim(),pkg:$("fk").value,custom:+$("fc").value||0,discount:+$("fd").value||0,paid:old.paid||{}});$("dlg").close()};
+ save({...old,id:editId||undefined,name:n,street:streetVal(),stb:$("fb").value.trim(),phone:$("fp").value.trim(),wa:$("fw").value.trim(),pkg:$("fk").value,custom:+$("fc").value||0,discount:+$("fd").value||0,paid:old.paid||{}});$("dlg").close()};
 $("del").onclick=()=>{if($("del").dataset.s==="1"){remove(editId);$("dlg").close()}else{$("del").dataset.s="1";$("del").textContent="Tap again to confirm"}};
 $("dlg").addEventListener("close",()=>{$("del").dataset.s="";$("del").textContent="Delete"});
 $("back").onclick=()=>{street=null;flt="all";render()};$("ym").onchange=render;$("q").oninput=render;
