@@ -338,7 +338,7 @@ function fsave(c){c.id=c.id||"f"+Date.now().toString(36)+Math.random().toString(
 function fremove(id){F=F.filter(x=>x.id!==id);if(db)db.doc("ftth/"+id).delete();render()}
 const fMsg=(c,a)=>a>0?"Hello "+(c.nick||c.name)+" 👋\nYour BSNL FTTH bill for "+monthName()+" is ready.\n\n💰 Amount due: ₹"+a+(c.plan?"\n🌐 Plan: "+c.plan+(c.speed?" · "+c.speed:""):"")+"\n\nPlease pay using the QR picture sent above"+(S.qr?" and write CT"+code(c)+" in the note":"")+".\nThank you! – "+(S.biz||"BSNL FTTH"):"Hello "+(c.nick||c.name)+", we received your BSNL FTTH payment for "+monthName()+". Thank you! – "+(S.biz||"BSNL FTTH");
 const detailMsg=(c,a)=>c.kind==="ftth"?fMsg(c,a):detailMsgCable(c,a);
-function setMode(m){mode=m;try{localStorage.setItem("ctvMode",m)}catch(e){}street=null;fstreet=null;flt="all";pushNav();render()}
+function setMode(m){if(mode==="ftth")qFtth=$("q").value;else qCab=$("q").value;mode=m;try{localStorage.setItem("ctvMode",m)}catch(e){}street=null;fstreet=null;flt="all";$("q").value=m==="ftth"?qFtth:qCab;$("q").placeholder=m==="ftth"?QPH_F:QPH_C;pushNav();render()}
 $("mCable").onclick=()=>setMode("cable");$("mFtth").onclick=()=>setMode("ftth");$("swap").onclick=()=>setMode(mode==="ftth"?"cable":"ftth");
 function renderFtth(){
  const q=$("q").value.toLowerCase().trim(),v=$("view");v.textContent="";
@@ -359,7 +359,7 @@ function renderFtth(){
   if(!Object.keys(m).length)v.append(el("div","empty","No streets yet.\nTap + to create a street, then open it and tap + to add customers."));
   return;
  }
- const list=base.filter(c=>!q||[c.name,c.nick,c.landline,c.phone,c.mac,c.username,c.wa,c.plan,c.street].join(" ").toLowerCase().includes(q)).sort((a,b)=>(a.nick||a.name).localeCompare(b.nick||b.name));
+ const list=base.filter(c=>!q||[c.name,c.nick,c.landline,c.phone,c.altName,c.altPhone,c.wa,c.mac,c.vlan,c.opt,c.port,c.username,c.plan,c.speed,c.amt,c.street].join(" ").toLowerCase().includes(q)).sort((a,b)=>(a.nick||a.name).localeCompare(b.nick||b.name));
  list.forEach(c=>{
   const d=el("div","cust"),av=el("div","av",(c.nick||c.name).trim()[0]?.toUpperCase()||"?");
   d.style.borderLeftColor="var(--pri)";
@@ -423,6 +423,11 @@ let hiddenAt=0;
 document.addEventListener("visibilitychange",()=>{if(document.hidden){hiddenAt=Date.now()}else if(hiddenAt&&Date.now()-hiddenAt>60000&&db){hiddenAt=0;maybeLock()}});
 refreshLockBtn();
 let navBusy=false;
+let qCab="",qFtth="";
+const QPH_C="🔍 Name, STB, phone";
+const QPH_F="🔍 BSNL: name, nickname, landline, street, plan, amount…";
+$("q").placeholder=QPH_C;
+$("q").addEventListener("input",()=>{if(mode==="ftth")qFtth=$("q").value;else qCab=$("q").value});
 const snapNav=()=>({mode,street,fstreet});
 let lastNavKey=JSON.stringify(snapNav());
 function pushNav(){const st=snapNav(),k=JSON.stringify(st);if(k===lastNavKey)return;lastNavKey=k;history.pushState({nav:st},"")}
@@ -437,7 +442,7 @@ window.addEventListener("popstate",e=>{
  navBusy=false;
  const st=(e.state&&e.state.nav)||{mode,street:null,fstreet:null};
  mode=st.mode||mode;street=st.street||null;fstreet=st.fstreet||null;
- try{localStorage.setItem("ctvMode",mode)}catch(err){}
+ try{localStorage.setItem("ctvMode",mode)}catch(err){}$("q").value=mode==="ftth"?qFtth:qCab;$("q").placeholder=mode==="ftth"?QPH_F:QPH_C;
  lastNavKey=JSON.stringify(snapNav());render();
 });
 history.replaceState({nav:snapNav()},"");
