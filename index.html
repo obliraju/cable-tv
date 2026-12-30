@@ -90,6 +90,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:9px 0 3px}
 <dialog id="cdv" style="max-height:88vh;overflow:auto"><div id="cdvb"></div><div class="row" style="margin:14px 0 0;flex-wrap:wrap"><button class="btn" id="cdvPay">💰 Record payment</button><button class="btn sec" id="cdvEdit">✎ Edit</button><button class="btn sec" id="cdvX">Close</button></div></dialog>
 <dialog id="fdv" style="max-height:88vh;overflow:auto"><div id="fdvb"></div><div class="row" style="margin:14px 0 0;flex-wrap:wrap"><button class="btn" id="fdvPay">💰 Record payment</button><button class="btn sec" id="fdvEdit">✎ Edit</button><button class="btn sec" id="fdvX">Close</button></div></dialog>
 <div id="lockscr" style="display:none;position:fixed;inset:0;z-index:6000;background:var(--bg);place-items:center;padding:20px"><div style="background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:24px;max-width:340px;width:100%;text-align:center"><div style="font-size:44px">🔒</div><div style="font-size:20px;font-weight:800;margin:8px 0">Cable TV Manager is locked</div><div class="mut">Use your fingerprint, face or phone screen lock to open.</div><button class="btn" id="unlockBtn" style="width:100%;margin-top:16px">🔓 Unlock</button><button class="btn sec" id="lockOut" style="width:100%;margin-top:8px">Sign out</button><div id="lockMsg" class="mut" style="margin-top:8px"></div></div></div>
+<dialog id="rnDlg"><div style="font-weight:800;font-size:19px">Edit street name</div><div class="mut">All customers in this street move to the new name.</div><label>Street name</label><input id="rn_name"><div class="row" style="margin:14px 0 0"><button class="btn" id="rn_ok">Save name</button><button class="btn sec" id="rn_cl">Cancel</button></div></dialog>
 <dialog id="fsdlg"><div style="font-weight:800;font-size:19px">New street</div><div class="mut">Type the street name. Then open the street and tap + to add customers inside it.</div><label>Street name</label><input id="fs_name" placeholder="e.g. Bharathiyar Street"><div class="row" style="margin:14px 0 0"><button class="btn" id="fs_ok">Create street</button><button class="btn sec" id="fs_cl">Cancel</button></div></dialog>
 <dialog id="fdlg" style="max-height:90vh;overflow:auto"><div id="fdt" style="font-weight:800;font-size:19px"></div>
 <label>Fill from an existing customer (optional)</label><select id="ff_src"></select><label>Official name</label><input id="ff_name">
@@ -150,7 +151,7 @@ function render(){
   const g=el("div","grid");Object.keys(m).sort().forEach(k=>{const a=m[k],p=a.filter(isPaid).length,t=a.reduce((s,c)=>s+bill(c),0),d=el("div","st");
    d.style.background="linear-gradient(135deg,"+GR[hs(k)%GR.length]+")";
    const b=el("div","bar"),i=el("i");i.style.width=Math.round(p/a.length*100)+"%";b.append(i);
-   d.append(el("div","n","🏠 "+k),el("div","a",inr(t)),b,el("div","sub",a.length+" customers · "+p+" paid · "+(a.length-p)+" pending"));
+   d.append(el("div","n","🏠 "+k),el("div","a",inr(t)),b,el("div","sub",a.length+" customers · "+p+" paid · "+(a.length-p)+" pending"));if(k!=="No street")addEditBtn(d,"cable",k);
    d.onclick=()=>{street=k;flt="all";pushNav();render()};g.append(d)});
   v.append(g);if(!C.length)v.append(el("div","empty","No customers yet.\nTap the + button to add your first one."));return;
  }
@@ -353,7 +354,7 @@ function renderFtth(){
   const g=el("div","grid");
   Object.keys(m).sort().forEach(k=>{const a=m[k],d=el("div","st");
    d.style.background="linear-gradient(135deg,"+GR[hs(k)%GR.length]+")";
-   d.append(el("div","n","🏠 "+k),el("div","sub",a.length+" customer"+(a.length===1?"":"s")));
+   d.append(el("div","n","🏠 "+k),el("div","sub",a.length+" customer"+(a.length===1?"":"s")));if(k!=="No street")addEditBtn(d,"ftth",k);
    d.onclick=()=>{fstreet=k;pushNav();render()};g.append(d)});
   v.append(g);
   if(!Object.keys(m).length)v.append(el("div","empty","No streets yet.\nTap + to create a street, then open it and tap + to add customers."));
@@ -450,6 +451,20 @@ history.replaceState({nav:snapNav()},"");
 const fmtLand=n=>{const d=(n||"").replace(/\D/g,"");return d.length>=10&&d[0]==="0"?d.slice(0,5)+"-"+d.slice(5):(n||"")};
 function fallbackCopy(t){const a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.append(a);a.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}a.remove();toast(ok?"Copied: "+t:"Copy failed")}
 function copyText(t){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(()=>toast("Copied: "+t),()=>fallbackCopy(t))}else fallbackCopy(t)}
+function addEditBtn(d,kind,k){const ed=el("button",0,"✎");ed.title="Edit street name";ed.style.cssText="position:absolute;top:8px;right:8px;border:0;background:#ffffff40;color:#fff;border-radius:8px;width:30px;height:30px;cursor:pointer";ed.onclick=e=>{e.stopPropagation();openRename(kind,k)};d.style.position="relative";d.append(ed)}
+let rnKind="",rnOld="";
+function openRename(kind,old){rnKind=kind;rnOld=old;$("rn_name").value=old;$("rnDlg").showModal()}
+$("rn_cl").onclick=()=>$("rnDlg").close();
+$("rn_ok").onclick=()=>{const nn=$("rn_name").value.trim();if(!nn||nn===rnOld){$("rnDlg").close();return}
+ if(rnKind==="ftth"){
+  F.filter(c=>(c.street||"No street")===rnOld).forEach(c=>{c.street=nn;fsave(c)});
+  S.ftthStreets=[...new Set((S.ftthStreets||[]).map(x=>x===rnOld?nn:x))];savePlans();
+  if(fstreet===rnOld)fstreet=nn;
+ }else{
+  C.filter(c=>(c.street||"No street")===rnOld).forEach(c=>{c.street=nn;save(c)});
+  if(street===rnOld)street=nn;
+ }
+ $("rnDlg").close();render()};
 function histBlocks(c,b,bl){
  const keys=[...new Set([...Object.keys(c.pays||{}),...Object.keys(c.paid||{}),ym()])].sort().reverse();
  keys.forEach(k=>{const got=paidFor(c,k),st=bl>0&&got>=bl?"PAID":got>0?"PART PAID":"UNPAID";
