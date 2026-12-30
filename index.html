@@ -76,7 +76,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:9px 0 3px}
 <div class="row" style="margin:12px 0 0;flex-wrap:wrap"><button class="btn" id="pok">✓ Mark received</button><button class="btn sec" id="pun">Undo last</button><button class="btn sec" id="pcl">Close</button></div></dialog>
 <dialog id="sdlg"><div style="font-weight:800;font-size:19px">Settings</div>
 <label>Business name</label><input id="sb"><label>Your UPI ID (for QR and reminders)</label><input id="su" placeholder="name@bank"><label>Your own payment QR picture (optional)</label><input id="sq" type="file" accept="image/*"><div id="sqp"></div><button class="btn sec" id="sqx" style="display:none">Remove QR picture</button><div class="mut" style="margin-top:6px">If a QR picture is saved, it is the one sent on WhatsApp. It has no amount, so the customer types the amount.</div>
-<div class="row" style="margin:14px 0 0"><button class="btn" id="sok">Save</button><button class="btn sec" id="scl">Close</button></div></dialog>
+<div style="margin:14px 0 0"><button class="btn sec" id="lockTog" style="width:100%">🔓 Fingerprint lock: off</button><div class="mut" id="lockTxt" style="margin-top:4px"></div></div><div class="row" style="margin:14px 0 0"><button class="btn" id="sok">Save</button><button class="btn sec" id="scl">Close</button></div></dialog>
 <dialog id="rdlg"><div style="font-weight:800;font-size:19px">Send reminders</div><div class="mut" style="margin-bottom:8px">Tap Send for each customer. WhatsApp opens with the message ready.</div><div id="rl" style="max-height:55vh;overflow:auto"></div><div class="row" style="margin:12px 0 0"><button class="btn sec" id="rcl">Close</button></div></dialog>
 <dialog id="kdlg"><div style="font-weight:800;font-size:19px">⚡ Quick receive</div><div class="mut">Type the customer’s registered WhatsApp number to credit their bill.</div>
 <label>Phone / WhatsApp number</label><input id="kp" type="tel" inputmode="numeric"><div class="mut" id="kt" style="margin:6px 0"></div><select id="km"></select>
@@ -89,6 +89,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:9px 0 3px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <dialog id="cdv" style="max-height:88vh;overflow:auto"><div id="cdvb"></div><div class="row" style="margin:14px 0 0;flex-wrap:wrap"><button class="btn" id="cdvPay">💰 Record payment</button><button class="btn sec" id="cdvEdit">✎ Edit</button><button class="btn sec" id="cdvX">Close</button></div></dialog>
 <dialog id="fdv" style="max-height:88vh;overflow:auto"><div id="fdvb"></div><div class="row" style="margin:14px 0 0;flex-wrap:wrap"><button class="btn" id="fdvPay">💰 Record payment</button><button class="btn sec" id="fdvEdit">✎ Edit</button><button class="btn sec" id="fdvX">Close</button></div></dialog>
+<div id="lockscr" style="display:none;position:fixed;inset:0;z-index:6000;background:var(--bg);place-items:center;padding:20px"><div style="background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:24px;max-width:340px;width:100%;text-align:center"><div style="font-size:44px">🔒</div><div style="font-size:20px;font-weight:800;margin:8px 0">Cable TV Manager is locked</div><div class="mut">Use your fingerprint, face or phone screen lock to open.</div><button class="btn" id="unlockBtn" style="width:100%;margin-top:16px">🔓 Unlock</button><button class="btn sec" id="lockOut" style="width:100%;margin-top:8px">Sign out</button><div id="lockMsg" class="mut" style="margin-top:8px"></div></div></div>
 <dialog id="fsdlg"><div style="font-weight:800;font-size:19px">New street</div><div class="mut">Type the street name. Then open the street and tap + to add customers inside it.</div><label>Street name</label><input id="fs_name" placeholder="e.g. Bharathiyar Street"><div class="row" style="margin:14px 0 0"><button class="btn" id="fs_ok">Create street</button><button class="btn sec" id="fs_cl">Cancel</button></div></dialog>
 <dialog id="fdlg" style="max-height:90vh;overflow:auto"><div id="fdt" style="font-weight:800;font-size:19px"></div>
 <label>Fill from an existing customer (optional)</label><select id="ff_src"></select><label>Official name</label><input id="ff_name">
@@ -391,6 +392,32 @@ function attachCombo(inp){
  inp.addEventListener("blur",()=>setTimeout(()=>pn.style.display="none",250));
 }
 attachCombo($("fs"));attachCombo($("ff_st"));attachCombo($("fs_name"));
+const LK="ctvLock";
+const lockCfg=()=>{try{return JSON.parse(localStorage.getItem(LK)||"null")}catch(e){return null}};
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function lockSupported(){return !!(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}
+function refreshLockBtn(){const on=!!lockCfg();$("lockTog").textContent=on?"🔒 Fingerprint lock: on (tap to turn off)":"🔓 Fingerprint lock: off (tap to turn on)"}
+async function enableLock(){
+ if(!(await lockSupported())){$("lockTxt").textContent="This device or browser has no fingerprint, face or screen-lock support.";return}
+ try{const id=crypto.getRandomValues(new Uint8Array(16));
+  const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:"Cable TV Manager"},user:{id,name:"owner",displayName:"Cable TV Manager"},pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required"},timeout:60000}});
+  localStorage.setItem(LK,JSON.stringify({id:b64(cred.rawId)}));$("lockTxt").textContent="Lock is on for this device.";refreshLockBtn()
+ }catch(e){$("lockTxt").textContent="Lock not turned on ("+(e.name||"cancelled")+")."}
+}
+$("lockTog").onclick=async()=>{if(lockCfg()){localStorage.removeItem(LK);$("lockTxt").textContent="Lock turned off for this device.";refreshLockBtn()}else{await enableLock()}};
+function maybeLock(){if(!lockCfg())return;$("lockscr").style.display="grid";$("lockMsg").textContent=""}
+function hideLock(){$("lockscr").style.display="none"}
+async function unlockNow(){
+ const cfg=lockCfg();if(!cfg)return hideLock();
+ try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:"public-key",id:unb64(cfg.id)}],userVerification:"required",timeout:60000}});hideLock()}
+ catch(e){$("lockMsg").textContent="Not recognised. Try again, or sign out and sign in with your password."}
+}
+$("unlockBtn").onclick=unlockNow;
+$("lockOut").onclick=()=>{localStorage.removeItem(LK);hideLock();try{firebase.auth().signOut()}catch(e){}};
+let hiddenAt=0;
+document.addEventListener("visibilitychange",()=>{if(document.hidden){hiddenAt=Date.now()}else if(hiddenAt&&Date.now()-hiddenAt>60000&&db){hiddenAt=0;maybeLock()}});
+refreshLockBtn();
 function openStreetForm(){$("fs_name").value="";$("fsdlg").showModal()}
 $("fs_cl").onclick=()=>$("fsdlg").close();
 $("fs_ok").onclick=()=>{const n=$("fs_name").value.trim();if(!n){$("fs_name").focus();return}
@@ -497,7 +524,7 @@ render();
  let un=[];$("sync").textContent="Connecting…";
  auth.onAuthStateChanged(u=>{un.forEach(f=>f());un=[];
   if(!u){db=null;$("login").style.display="grid";$("sync").textContent="Signed out";return}
-  $("login").style.display="none";db=fs;
+  $("login").style.display="none";db=fs;maybeLock();
   const t=setTimeout(()=>{$("sync").textContent="Slow…"},10000);
   un.push(fs.collection("ftth").onSnapshot(q=>{F=q.docs.map(d=>({...d.data(),id:d.id}));render()}));
   un.push(fs.doc("settings/main").onSnapshot(x=>{if(x.exists){S=x.data();render()}}));
