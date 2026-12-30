@@ -364,7 +364,7 @@ function renderFtth(){
   const d=el("div","cust"),av=el("div","av",(c.nick||c.name).trim()[0]?.toUpperCase()||"?");
   d.style.borderLeftColor="var(--pri)";
   av.style.background="linear-gradient(135deg,"+GR[hs(c.name)%GR.length]+")";
-  const i=el("div","info");i.append(el("div","nm",c.nick||c.name),el("div","mut","☎ "+(fmtLand(c.landline)||"no landline")+" · "+(c.phone||"-")+(!fstreet&&c.street?" · "+c.street:"")));
+  const i=el("div","info");i.append(el("div","nm",c.nick||c.name),el("div","mut","☎ Landline: "+(fmtLand(c.landline)||"-")),el("div","mut","📱 Cell: "+(c.phone||"-")+(!fstreet&&c.street?" · "+c.street:"")));
   const pk=el("span","pk",(c.speed||"Plan")+(c.plan?" · "+c.plan:""));pk.style.background="#3b82f6";const pl=el("div");pl.append(pk);i.append(pl);
   const ac=el("div","act");
   if(c.phone){const a=el("a",0,"📞");a.href="tel:"+c.phone.replace(/\D/g,"");ac.append(a)}
@@ -471,7 +471,7 @@ function openFtth(c){fC=c;$("fdvPay").style.display="none";const b=$("fdvb");b.t
    if(secret){const s=el("span","","••••••");const bt=el("button","btn sec","👁");bt.style.cssText="padding:2px 8px;margin-left:6px;font-size:12px";let on=false;bt.onclick=()=>{on=!on;s.textContent=on?(val||"-"):"••••••"};r.append(s,bt)}
    else r.append(el("span","",val||"-"));
    box.append(r)});b.append(box)};
- sec("Connection",[["MAC ID",c.mac],["VLAN ID",c.vlan],["Optical power",c.opt?c.opt+" dBm":""],["Port number",c.port]]);
+ sec("Connection",[["Landline",fmtLand(c.landline)],["MAC ID",c.mac],["VLAN ID",c.vlan],["Optical power",c.opt?c.opt+" dBm":""],["Port number",c.port]]);
  sec("Account",[["Username",c.username],["Password",c.password,true],["WiFi password",c.wifi,true]]);
  sec("Contact",[["Cell number",c.phone],["Alternative",c.altPhone?(c.altName?c.altName+" · ":"")+c.altPhone:""],["WhatsApp",c.wa]]);
  sec("Plan",[["Plan",c.plan],["Speed",c.speed]]);
