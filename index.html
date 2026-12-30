@@ -63,7 +63,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:9px 0 3px}
 <dialog id="dlg"><div id="dtitle" style="font-weight:800;font-size:19px"></div>
 <label>Name</label><input id="fn"><label>Street</label><input id="fs" placeholder="Type or pick a street" autocomplete="off"><input id="fsn" placeholder="Type the new street name" style="display:none;margin-top:6px"><datalist id="sl"></datalist>
 <label>Set-top box number</label><input id="fb"><label>Call number</label><input id="fp" type="tel"><label>WhatsApp number (if different from call number)</label><input id="fw" type="tel" placeholder="Leave empty to use the call number">
-<label>Package</label><select id="fk"><option value="110">₹110</option><option value="150">₹150</option><option value="250">₹250</option><option value="350">₹350 (HD)</option><option value="custom">Custom channels</option></select>
+<label>Package</label><select id="fk"><option value="110">₹110</option><option value="150">₹150</option><option value="210">₹210</option><option value="250">₹250</option><option value="350">₹350 (HD)</option><option value="custom">Custom channels</option></select>
 <div id="cw" style="display:none"><label>Custom monthly amount (₹)</label><input id="fc" type="number" min="0"></div>
 <label>Amplifier node electricity discount (₹)</label><input id="fd" type="number" min="0" value="0">
 <div class="row" style="margin:16px 0 0"><button class="btn" id="save">Save</button><button class="btn sec" id="cancel">Cancel</button><button class="btn sec" id="del" style="color:var(--bad)">Delete</button></div>
@@ -125,7 +125,7 @@ let S={};try{S=JSON.parse(localStorage.getItem("ctvS")||"{}")}catch(e){}
 const monthName=()=>new Date(ym()+"-01").toLocaleString("en-IN",{month:"long",year:"numeric"});
 const msg=c=>{const d=bill(c)-paidAmt(c);return d>0?"Hello "+c.name+", your cable TV bill for "+monthName()+" is ₹"+d+"."+(S.upi?" Scan the QR to pay.":"")+" Thank you! – "+(S.biz||"Cable TV"):"Hello "+c.name+", we received your cable TV payment for "+monthName()+". Thank you! – "+(S.biz||"Cable TV")};
 const inr=n=>"₹"+n.toLocaleString("en-IN");
-const PK={"110":"#14b8a6","150":"#3b82f6","250":"#f59e0b","350":"#8b5cf6",custom:"#ec4899"};
+const PK={"110":"#14b8a6","150":"#3b82f6","210":"#22c55e","250":"#f59e0b","350":"#8b5cf6",custom:"#ec4899"};
 const GR=["#6d4aff,#a78bfa","#f43f5e,#fb923c","#0ea5e9,#22d3ee","#10b981,#84cc16","#c026d3,#f472b6","#f59e0b,#ef4444"];
 const hs=s=>[...s].reduce((a,c)=>a+c.charCodeAt(0),0);
 function persist(){try{localStorage.setItem("ctv",JSON.stringify(C))}catch(e){}}
