@@ -99,9 +99,9 @@ label{display:block;font-size:13px;color:var(--mut);margin:9px 0 3px}
 <label>VLAN ID</label><input id="ff_vlan">
 <label>Optical power (dBm)</label><input id="ff_opt">
 <label>Port number</label><input id="ff_port">
-<label>Phone number</label><input id="ff_phone" type="tel">
+<label>Cell number</label><input id="ff_phone" type="tel">
 <label>Alternative phone name (optional)</label><input id="ff_altn">
-<label>Alternative phone (optional)</label><input id="ff_alt" type="tel">
+<label>Alternative cell number (optional)</label><input id="ff_alt" type="tel">
 <label>WhatsApp number (optional)</label><input id="ff_wa" type="tel" placeholder="Leave empty if no WhatsApp">
 <label>Street / area</label><input id="ff_st" placeholder="Type or pick a street" autocomplete="off"><input id="ff_stn" placeholder="Type the new street name" style="display:none;margin-top:6px"><label>Plan and speed</label><select id="ff_pl"></select>
 <div id="ff_np" style="display:none"><label>New plan name</label><input id="ff_pn"><label>Speed (e.g. 100 Mbps)</label><input id="ff_ps"><input id="ff_pa" type="hidden"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="ff_sv" checked style="width:auto">Save this plan to the plan list</label></div>
@@ -364,10 +364,11 @@ function renderFtth(){
   const d=el("div","cust"),av=el("div","av",(c.nick||c.name).trim()[0]?.toUpperCase()||"?");
   d.style.borderLeftColor="var(--pri)";
   av.style.background="linear-gradient(135deg,"+GR[hs(c.name)%GR.length]+")";
-  const i=el("div","info");i.append(el("div","nm",c.nick||c.name),el("div","mut","☎ "+(c.landline||"no landline")+" · "+(c.phone||"-")+(!fstreet&&c.street?" · "+c.street:"")));
+  const i=el("div","info");i.append(el("div","nm",c.nick||c.name),el("div","mut","☎ "+(fmtLand(c.landline)||"no landline")+" · "+(c.phone||"-")+(!fstreet&&c.street?" · "+c.street:"")));
   const pk=el("span","pk",(c.speed||"Plan")+(c.plan?" · "+c.plan:""));pk.style.background="#3b82f6";const pl=el("div");pl.append(pk);i.append(pl);
   const ac=el("div","act");
   if(c.phone){const a=el("a",0,"📞");a.href="tel:"+c.phone.replace(/\D/g,"");ac.append(a)}
+  if(c.landline){const cp=el("button",0,"📋");cp.title="Copy landline";cp.onclick=e=>{e.stopPropagation();copyText(fmtLand(c.landline))};ac.append(cp)}
   if(fw(c)){const w=el("a",0,"💬");w.href=waUrl(fw(c),"");w.target="_blank";w.rel="noopener";ac.append(w)}
   d.append(av,i,ac);d.style.cursor="pointer";d.onclick=e=>{if(!e.target.closest("button,a"))openFtth(c)};v.append(d)});
  if(!list.length)v.append(el("div","empty",base.length?"No customers found.":"No BSNL FTTH customers in this street yet."));
@@ -446,6 +447,9 @@ window.addEventListener("popstate",e=>{
  lastNavKey=JSON.stringify(snapNav());render();
 });
 history.replaceState({nav:snapNav()},"");
+const fmtLand=n=>{const d=(n||"").replace(/\D/g,"");return d.length>=10&&d[0]==="0"?d.slice(0,5)+"-"+d.slice(5):(n||"")};
+function fallbackCopy(t){const a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.append(a);a.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}a.remove();toast(ok?"Copied: "+t:"Copy failed")}
+function copyText(t){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(()=>toast("Copied: "+t),()=>fallbackCopy(t))}else fallbackCopy(t)}
 function histBlocks(c,b,bl){
  const keys=[...new Set([...Object.keys(c.pays||{}),...Object.keys(c.paid||{}),ym()])].sort().reverse();
  keys.forEach(k=>{const got=paidFor(c,k),st=bl>0&&got>=bl?"PAID":got>0?"PART PAID":"UNPAID";
@@ -460,7 +464,7 @@ function histBlocks(c,b,bl){
 function openFtth(c){fC=c;$("fdvPay").style.display="none";const b=$("fdvb");b.textContent="";const bl=bill(c);
  const head=el("div");head.style.cssText="display:flex;align-items:center;gap:12px";
  const av=el("div","av",(c.nick||c.name).trim()[0]?.toUpperCase()||"?");av.style.background="linear-gradient(135deg,"+GR[hs(c.name)%GR.length]+")";
- const t=el("div");t.style.flex="1";t.append(el("div","nm",c.nick||c.name),el("div","mut",(c.nick?c.name+" · ":"")+"☎ "+(c.landline||"no landline")+" · "+(c.street||"No street")));
+ const t=el("div");t.style.flex="1";t.append(el("div","nm",c.nick||c.name),el("div","mut",(c.nick?c.name+" · ":"")+"☎ "+(fmtLand(c.landline)||"no landline")+" · "+(c.street||"No street")));
  head.append(av,t);b.append(head);
  const sec=(title,rows)=>{const box=el("div");box.style.cssText=CARD+";margin-top:10px;font-size:14px;line-height:1.7";const h=el("div","",title);h.style.cssText="font-weight:800;margin-bottom:4px";box.append(h);
   rows.forEach(([k,val,secret])=>{const r=el("div");r.append(el("span","mut",k+": "));
@@ -469,10 +473,10 @@ function openFtth(c){fC=c;$("fdvPay").style.display="none";const b=$("fdvb");b.t
    box.append(r)});b.append(box)};
  sec("Connection",[["MAC ID",c.mac],["VLAN ID",c.vlan],["Optical power",c.opt?c.opt+" dBm":""],["Port number",c.port]]);
  sec("Account",[["Username",c.username],["Password",c.password,true],["WiFi password",c.wifi,true]]);
- sec("Contact",[["Phone",c.phone],["Alternative",c.altPhone?(c.altName?c.altName+" · ":"")+c.altPhone:""],["WhatsApp",c.wa]]);
+ sec("Contact",[["Cell number",c.phone],["Alternative",c.altPhone?(c.altName?c.altName+" · ":"")+c.altPhone:""],["WhatsApp",c.wa]]);
  sec("Plan",[["Plan",c.plan],["Speed",c.speed]]);
  if(c.linked){const l=el("div","mut","🔗 Same person as "+(c.linked.kind==="c"?"cable customer ":"FTTH customer ")+c.linked.name);l.style.marginTop="8px";b.append(l)}
- const acts=el("div","row");acts.style.cssText="margin-top:10px;flex-wrap:wrap";
+ const acts=el("div","row");acts.style.cssText="margin-top:10px;flex-wrap:wrap";if(c.landline){const cp=el("button","btn sec","📋 Copy landline");cp.onclick=()=>copyText(fmtLand(c.landline));acts.append(cp)}
  if(c.phone){const a=el("a","btn sec","📞 Call");a.href="tel:"+c.phone.replace(/\D/g,"");a.style.textDecoration="none";acts.append(a)}
  if(fw(c)){const w=el("a","btn sec","💬 WhatsApp");w.href=waUrl(fw(c),"");w.target="_blank";w.rel="noopener";w.style.textDecoration="none";acts.append(w)}
   b.append(acts);
