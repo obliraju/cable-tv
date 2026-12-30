@@ -101,7 +101,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:9px 0 3px}
 <label>Alternative phone name (optional)</label><input id="ff_altn">
 <label>Alternative phone (optional)</label><input id="ff_alt" type="tel">
 <label>WhatsApp number (optional)</label><input id="ff_wa" type="tel" placeholder="Leave empty if no WhatsApp">
-<label>Plan (amount and speed)</label><select id="ff_pl"></select>
+<label>Street / area</label><select id="ff_st"></select><input id="ff_stn" placeholder="Type the new street name" style="display:none;margin-top:6px"><label>Plan (amount and speed)</label><select id="ff_pl"></select>
 <div id="ff_np" style="display:none"><label>New plan name</label><input id="ff_pn"><label>Speed (e.g. 100 Mbps)</label><input id="ff_ps"><label>Monthly amount (₹)</label><input id="ff_pa" type="number" min="0"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="ff_sv" checked style="width:auto">Save this plan to the plan list</label></div>
 <label>Username (PPPoE)</label><input id="ff_user">
 <label>Password</label><input id="ff_pass">
@@ -333,7 +333,7 @@ function openCust(c){cdvC=c;const b=$("cdvb");b.textContent="";const bl=bill(c);
 $("cdvPay").onclick=()=>{$("cdv").close();openPay(cdvC)};
 $("cdvEdit").onclick=()=>{$("cdv").close();openD(cdvC)};
 $("cdvX").onclick=()=>$("cdv").close();
-let mode=(()=>{try{return localStorage.getItem("ctvMode")||"cable"}catch(e){return"cable"}})(),F=[],editFId=null,fC=null,fLink=null;
+let mode=(()=>{try{return localStorage.getItem("ctvMode")||"cable"}catch(e){return"cable"}})(),F=[],editFId=null,fC=null,fLink=null,fstreet=null;
 const fw=c=>{const n=(c.wa||"").replace(/\D/g,"").slice(-10);return n.length===10?n:""};
 function savePlans(){try{localStorage.setItem("ctvS",JSON.stringify(S))}catch(e){}if(db)db.doc("settings/main").set(S)}
 function fsave(c){c.id=c.id||"f"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -342,20 +342,32 @@ function fsave(c){c.id=c.id||"f"+Date.now().toString(36)+Math.random().toString(
 function fremove(id){F=F.filter(x=>x.id!==id);if(db)db.doc("ftth/"+id).delete();render()}
 const fMsg=(c,a)=>a>0?"Hello "+(c.nick||c.name)+" 👋\nYour BSNL FTTH bill for "+monthName()+" is ready.\n\n💰 Amount due: ₹"+a+(c.plan?"\n🌐 Plan: "+c.plan+(c.speed?" · "+c.speed:""):"")+"\n\nPlease pay using the QR picture sent above"+(S.qr?" and write CT"+code(c)+" in the note":"")+".\nThank you! – "+(S.biz||"BSNL FTTH"):"Hello "+(c.nick||c.name)+", we received your BSNL FTTH payment for "+monthName()+". Thank you! – "+(S.biz||"BSNL FTTH");
 const detailMsg=(c,a)=>c.kind==="ftth"?fMsg(c,a):detailMsgCable(c,a);
-function setMode(m){mode=m;try{localStorage.setItem("ctvMode",m)}catch(e){}street=null;flt="all";render()}
+function setMode(m){mode=m;try{localStorage.setItem("ctvMode",m)}catch(e){}street=null;fstreet=null;flt="all";render()}
 $("mCable").onclick=()=>setMode("cable");$("mFtth").onclick=()=>setMode("ftth");$("swap").onclick=()=>setMode(mode==="ftth"?"cable":"ftth");
 function renderFtth(){
  const q=$("q").value.toLowerCase().trim(),v=$("view");v.textContent="";
- $("title").textContent="🌐 BSNL FTTH";$("back").style.display="none";$("tabs").style.display="none";
- const tot=F.reduce((s,c)=>s+bill(c),0),got=F.reduce((s,c)=>s+Math.min(paidAmt(c),bill(c)),0);
- $("lbl").textContent="FTTH collected this month";$("got").textContent=inr(got)+" / "+inr(tot);
+ const base=fstreet?F.filter(c=>(c.street||"No street")===fstreet):F;
+ $("title").textContent=fstreet?"🏠 "+fstreet:"🌐 BSNL FTTH";$("back").style.display=fstreet?"":"none";$("tabs").style.display="none";
+ const tot=base.reduce((s,c)=>s+bill(c),0),got=base.reduce((s,c)=>s+Math.min(paidAmt(c),bill(c)),0);
+ $("lbl").textContent="FTTH collected this month"+(fstreet?" · "+fstreet:"");$("got").textContent=inr(got)+" / "+inr(tot);
  $("pb").style.width=(tot?Math.round(got/tot*100):0)+"%";
- $("stats").textContent="";[["Customers",F.length],["Paid",F.filter(isPaid).length],["Pending",inr(tot-got)]].forEach(([k,n])=>{const s=el("div","chip");s.append(el("b",0,n),el("span",0,k));$("stats").append(s)});
- const list=F.filter(c=>!q||[c.name,c.nick,c.landline,c.phone,c.mac,c.username,c.wa,c.plan].join(" ").toLowerCase().includes(q)).sort((a,b)=>(a.nick||a.name).localeCompare(b.nick||b.name));
+ $("stats").textContent="";[["Customers",base.length],["Paid",base.filter(isPaid).length],["Pending",inr(tot-got)]].forEach(([k,n])=>{const s=el("div","chip");s.append(el("b",0,n),el("span",0,k));$("stats").append(s)});
+ if(!fstreet&&!q){
+  const m={};F.forEach(c=>{(m[c.street||"No street"]??=[]).push(c)});
+  const g=el("div","grid");
+  Object.keys(m).sort().forEach(k=>{const a=m[k],p=a.filter(isPaid).length,t=a.reduce((s,c)=>s+bill(c),0),d=el("div","st");
+   d.style.background="linear-gradient(135deg,"+GR[hs(k)%GR.length]+")";
+   const b=el("div","bar"),i=el("i");i.style.width=Math.round(p/a.length*100)+"%";b.append(i);
+   d.append(el("div","n","🏠 "+k),el("div","a",inr(t)),b,el("div","sub",a.length+" customers · "+p+" paid · "+(a.length-p)+" pending"));
+   d.onclick=()=>{fstreet=k;render()};g.append(d)});
+  v.append(g);if(!F.length)v.append(el("div","empty","No BSNL FTTH customers yet.\nTap the + button to add the first one."));
+  return;
+ }
+ const list=base.filter(c=>!q||[c.name,c.nick,c.landline,c.phone,c.mac,c.username,c.wa,c.plan,c.street].join(" ").toLowerCase().includes(q)).sort((a,b)=>(a.nick||a.name).localeCompare(b.nick||b.name));
  list.forEach(c=>{
   const p=isPaid(c),d=el("div","cust"+(p?" p":"")),av=el("div","av",(c.nick||c.name).trim()[0]?.toUpperCase()||"?");
   av.style.background="linear-gradient(135deg,"+GR[hs(c.name)%GR.length]+")";
-  const i=el("div","info");i.append(el("div","nm",c.nick||c.name),el("div","mut","☎ "+(c.landline||"no landline")+" · "+(c.phone||"-")));
+  const i=el("div","info");i.append(el("div","nm",c.nick||c.name),el("div","mut","☎ "+(c.landline||"no landline")+" · "+(c.phone||"-")+(!fstreet&&c.street?" · "+c.street:"")));
   const pk=el("span","pk",(c.speed||"Plan")+(c.plan?" · "+c.plan:""));pk.style.background="#3b82f6";const pl=el("div");pl.append(pk);i.append(pl);
   const s=el("div","side"),tg=el("button","pay",p?"✓ PAID":paidAmt(c)>0?"PART PAID":"UNPAID");
   tg.onclick=()=>openPay(c);s.append(el("div","amt",inr(bill(c))),tg);if(!p&&paidAmt(c)>0)s.append(el("div","mut","Due "+inr(bill(c)-paidAmt(c))));
@@ -363,7 +375,7 @@ function renderFtth(){
   if(c.phone){const a=el("a",0,"📞");a.href="tel:"+c.phone.replace(/\D/g,"");ac.append(a)}
   if(fw(c)){const w=el("a",0,"💬");w.href=waUrl(fw(c),fMsg(c,bill(c)-paidAmt(c)));w.target="_blank";w.rel="noopener";ac.append(w)}
   d.append(av,i,s,ac);d.style.cursor="pointer";d.onclick=e=>{if(!e.target.closest("button,a"))openFtth(c)};v.append(d)});
- if(!list.length)v.append(el("div","empty",F.length?"No customers found.":"No BSNL FTTH customers yet.\nTap the + button to add the first one."));
+ if(!list.length)v.append(el("div","empty",base.length?"No customers found.":"No BSNL FTTH customers in this street yet."));
 }
 function histBlocks(c,b,bl){
  const keys=[...new Set([...Object.keys(c.pays||{}),...Object.keys(c.paid||{}),ym()])].sort().reverse();
@@ -379,7 +391,7 @@ function histBlocks(c,b,bl){
 function openFtth(c){fC=c;const b=$("fdvb");b.textContent="";const bl=bill(c);
  const head=el("div");head.style.cssText="display:flex;align-items:center;gap:12px";
  const av=el("div","av",(c.nick||c.name).trim()[0]?.toUpperCase()||"?");av.style.background="linear-gradient(135deg,"+GR[hs(c.name)%GR.length]+")";
- const t=el("div");t.style.flex="1";t.append(el("div","nm",c.nick||c.name),el("div","mut",(c.nick?c.name+" · ":"")+"☎ "+(c.landline||"no landline")));
+ const t=el("div");t.style.flex="1";t.append(el("div","nm",c.nick||c.name),el("div","mut",(c.nick?c.name+" · ":"")+"☎ "+(c.landline||"no landline")+" · "+(c.street||"No street")));
  head.append(av,t);b.append(head);
  const sec=(title,rows)=>{const box=el("div");box.style.cssText=CARD+";margin-top:10px;font-size:14px;line-height:1.7";const h=el("div","",title);h.style.cssText="font-weight:800;margin-bottom:4px";box.append(h);
   rows.forEach(([k,val,secret])=>{const r=el("div");r.append(el("span","mut",k+": "));
@@ -423,8 +435,16 @@ function openFtthForm(c){editFId=c?c.id:null;fLink=null;$("fdt").textContent=c?"
  src.value="";
  src.onchange=()=>{const v=src.value;if(!v)return;const id=v.slice(2),kind=v[0]==="c"?"c":"f";const r=(kind==="c"?C:F).find(x=>x.id===id);if(!r)return;
   fLink={kind,id,name:r.nick||r.name};
-  setv("ff_name",r.name);setv("ff_nick",r.nick||"");setv("ff_phone",r.phone);setv("ff_wa",r.wa||"");setv("ff_altn",r.altName);setv("ff_alt",r.altPhone);
+  if(r.street){const s2=$("ff_st");if([...s2.options].some(o=>o.value===r.street)){s2.value=r.street;$("ff_stn").style.display="none"}}setv("ff_name",r.name);setv("ff_nick",r.nick||"");setv("ff_phone",r.phone);setv("ff_wa",r.wa||"");setv("ff_altn",r.altName);setv("ff_alt",r.altPhone);
   if(kind==="f"){setv("ff_land",r.landline);setv("ff_user",r.username);setv("ff_pass",r.password);setv("ff_wifi",r.wifi)}};
+ const sts=[...new Set([...C.map(x=>x.street),...F.map(x=>x.street)].filter(Boolean))].sort();
+ if(!sts.includes("No street"))sts.push("No street");
+ const sel0=c?.street||fstreet||"";if(sel0&&!sts.includes(sel0))sts.push(sel0);
+ const st=$("ff_st");st.textContent="";sts.forEach(n=>{const o=el("option",0,n);o.value=n;st.append(o)});
+ const nw2=el("option",0,"+ New street");nw2.value="__new";st.append(nw2);
+ st.value=sel0&&sts.includes(sel0)?sel0:(sts[0]||"__new");
+ $("ff_stn").value="";$("ff_stn").style.display=st.value==="__new"?"":"none";
+ st.onchange=()=>{$("ff_stn").style.display=st.value==="__new"?"":"none"};
  $("fdlg").showModal()}
 $("ff_cancel").onclick=()=>$("fdlg").close();
 $("ff_save").onclick=()=>{const n=$("ff_name").value.trim();if(!n){$("ff_name").focus();return}
@@ -435,7 +455,7 @@ $("ff_save").onclick=()=>{const n=$("ff_name").value.trim();if(!n){$("ff_name").
  else if(pl.value!=="__cur"){const p=(S.ftthPlans||[])[+pl.value];if(p){plan=p.name;speed=p.speed;amt=p.amt}}
  const v=id=>$(id).value.trim();
  save({...old,id:editFId||undefined,kind:"ftth",name:n,nick:v("ff_nick"),landline:v("ff_land"),mac:v("ff_mac"),vlan:v("ff_vlan"),opt:v("ff_opt"),port:v("ff_port"),
-  phone:v("ff_phone"),altName:v("ff_altn"),altPhone:v("ff_alt"),wa:v("ff_wa"),username:v("ff_user"),password:$("ff_pass").value,wifi:$("ff_wifi").value,plan,speed,amt,linked:fLink||old.linked||null,paid:old.paid||{}});
+  phone:v("ff_phone"),altName:v("ff_altn"),altPhone:v("ff_alt"),wa:v("ff_wa"),username:v("ff_user"),password:$("ff_pass").value,wifi:$("ff_wifi").value,plan,speed,amt,street:$("ff_st").value==="__new"?($("ff_stn").value.trim()||"No street"):($("ff_st").value||"No street"),linked:fLink||old.linked||null,paid:old.paid||{}});
  $("fdlg").close()};
 $("ff_del").onclick=()=>{if($("ff_del").dataset.s==="1"){fremove(editFId);$("fdlg").close()}else{$("ff_del").dataset.s="1";$("ff_del").textContent="Tap again to confirm"}};
 function openD(c){editId=c?c.id:null;$("dtitle").textContent=c?"Edit customer":"New customer";
@@ -449,7 +469,7 @@ $("save").onclick=()=>{const n=$("fn").value.trim();if(!n){$("fn").focus();retur
  save({...old,id:editId||undefined,name:n,street:streetVal(),stb:$("fb").value.trim(),phone:$("fp").value.trim(),wa:$("fw").value.trim(),pkg:$("fk").value,custom:+$("fc").value||0,discount:+$("fd").value||0,paid:old.paid||{}});$("dlg").close()};
 $("del").onclick=()=>{if($("del").dataset.s==="1"){remove(editId);$("dlg").close()}else{$("del").dataset.s="1";$("del").textContent="Tap again to confirm"}};
 $("dlg").addEventListener("close",()=>{$("del").dataset.s="";$("del").textContent="Delete"});
-$("back").onclick=()=>{street=null;flt="all";render()};$("ym").onchange=render;$("q").oninput=render;
+$("back").onclick=()=>{if(mode==="ftth")fstreet=null;else street=null;flt="all";render()};$("ym").onchange=render;$("q").oninput=render;
 $("theme").onclick=()=>{const r=document.documentElement,d=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);r.dataset.theme=d?"light":"dark"};
 try{const s=localStorage.getItem("ctv");if(s)C=JSON.parse(s)}catch(e){}
 render();
