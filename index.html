@@ -147,13 +147,13 @@ function render(){
  const showStreets=!street&&!q;$("tabs").style.display=showStreets?"none":"flex";$("tabs").textContent="";
  [["all","All"],["unpaid","🔴 Unpaid"],["paid","🟢 Paid"]].forEach(([k,t])=>{const b=el("button","tab"+(flt===k?" on":""),t);b.onclick=()=>{flt=k;render()};$("tabs").append(b)});
  if(showStreets){
-  const m={};C.forEach(c=>{(m[c.street||"No street"]??=[]).push(c)});
+  const m={};C.forEach(c=>{(m[c.street||"No street"]??=[]).push(c)});(S.cableStreets||[]).forEach(n=>{if(!m[n])m[n]=[]});
   const g=el("div","grid");Object.keys(m).sort().forEach(k=>{const a=m[k],p=a.filter(isPaid).length,t=a.reduce((s,c)=>s+bill(c),0),d=el("div","st");
    d.style.background="linear-gradient(135deg,"+GR[hs(k)%GR.length]+")";
    const b=el("div","bar"),i=el("i");i.style.width=Math.round(p/a.length*100)+"%";b.append(i);
    d.append(el("div","n","🏠 "+k),el("div","a",inr(t)),b,el("div","sub",a.length+" customers · "+p+" paid · "+(a.length-p)+" pending"));if(k!=="No street")addEditBtn(d,"cable",k);
    d.onclick=()=>{street=k;flt="all";pushNav();render()};g.append(d)});
-  v.append(g);if(!C.length)v.append(el("div","empty","No customers yet.\nTap the + button to add your first one."));return;
+  v.append(g);if(!Object.keys(m).length)v.append(el("div","empty","No streets yet.\nTap + to create a street, then open it and tap + to add customers."));return;
  }
  const list=base.filter(c=>(!q||[c.name,c.stb,c.phone,c.wa,c.street].join(" ").toLowerCase().includes(q))&&(flt==="all"||(flt==="paid")===isPaid(c)));
  list.sort((a,b)=>a.name.localeCompare(b.name)).forEach(c=>{
@@ -374,7 +374,7 @@ function renderFtth(){
   d.append(av,i,ac);d.style.cursor="pointer";d.onclick=e=>{if(!e.target.closest("button,a"))openFtth(c)};v.append(d)});
  if(!list.length)v.append(el("div","empty",base.length?"No customers found.":"No BSNL FTTH customers in this street yet."));
 }
-function allStreets(){return [...new Set([...C.map(x=>x.street),...F.map(x=>x.street),...(S.ftthStreets||[])].filter(Boolean))].sort()}
+function allStreets(){return [...new Set([...C.map(x=>x.street),...F.map(x=>x.street),...(S.ftthStreets||[]),...(S.cableStreets||[])].filter(Boolean))].sort()}
 function attachCombo(inp){
  const w=el("div");w.style.cssText="position:relative";
  inp.parentNode.insertBefore(w,inp);w.append(inp);
@@ -396,8 +396,10 @@ attachCombo($("fs"));attachCombo($("ff_st"));attachCombo($("fs_name"));
 function openStreetForm(){$("fs_name").value="";$("fsdlg").showModal()}
 $("fs_cl").onclick=()=>$("fsdlg").close();
 $("fs_ok").onclick=()=>{const n=$("fs_name").value.trim();if(!n){$("fs_name").focus();return}
- if(!(S.ftthStreets||[]).some(x=>x.toLowerCase()===n.toLowerCase())){S.ftthStreets=[...(S.ftthStreets||[]),n];savePlans()}
- fstreet=n;$("fsdlg").close();render()};
+ if(mode==="ftth"){if(!(S.ftthStreets||[]).some(x=>x.toLowerCase()===n.toLowerCase())){S.ftthStreets=[...(S.ftthStreets||[]),n];savePlans()}fstreet=n}
+ else{if(!(S.cableStreets||[]).some(x=>x.toLowerCase()===n.toLowerCase())){S.cableStreets=[...(S.cableStreets||[]),n];savePlans()}street=n;flt="all"}
+ navBusy=true;$("fsdlg").close();navBusy=false;
+ lastNavKey=JSON.stringify(snapNav());history.replaceState({nav:snapNav()},"");render()};
 const LK="ctvLock";
 const lockCfg=()=>{try{return JSON.parse(localStorage.getItem(LK)||"null")}catch(e){return null}};
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
@@ -461,7 +463,7 @@ $("rn_ok").onclick=()=>{const nn=$("rn_name").value.trim();if(!nn||nn===rnOld){$
   S.ftthStreets=[...new Set((S.ftthStreets||[]).map(x=>x===rnOld?nn:x))];savePlans();
   if(fstreet===rnOld)fstreet=nn;
  }else{
-  C.filter(c=>(c.street||"No street")===rnOld).forEach(c=>{c.street=nn;save(c)});
+  C.filter(c=>(c.street||"No street")===rnOld).forEach(c=>{c.street=nn;save(c)});S.cableStreets=[...new Set((S.cableStreets||[]).map(x=>x===rnOld?nn:x))];savePlans();
   if(street===rnOld)street=nn;
  }
  $("rnDlg").close();render()};
@@ -545,7 +547,7 @@ function openD(c){editId=c?c.id:null;$("dtitle").textContent=c?"Edit customer":"
  $("fk").value=c?.pkg||"150";$("fc").value=c?.custom||"";$("fd").value=c?.discount||0;
  $("cw").style.display=$("fk").value==="custom"?"":"none";$("del").style.display=c?"":"none";$("dlg").showModal()}
 $("fk").onchange=()=>$("cw").style.display=$("fk").value==="custom"?"":"none";
-$("add").onclick=()=>mode==="ftth"?(fstreet?openFtthForm():openStreetForm()):openD();$("cancel").onclick=()=>$("dlg").close();
+$("add").onclick=()=>mode==="ftth"?(fstreet?openFtthForm():openStreetForm()):(street?openD():openStreetForm());$("cancel").onclick=()=>$("dlg").close();
 $("save").onclick=()=>{const n=$("fn").value.trim();if(!n){$("fn").focus();return}
  const old=C.find(x=>x.id===editId)||{};
  save({...old,id:editId||undefined,name:n,street:streetVal(),stb:$("fb").value.trim(),phone:$("fp").value.trim(),wa:$("fw").value.trim(),pkg:$("fk").value,custom:+$("fc").value||0,discount:+$("fd").value||0,paid:old.paid||{}});$("dlg").close()};
