@@ -151,7 +151,7 @@ function render(){
    d.style.background="linear-gradient(135deg,"+GR[hs(k)%GR.length]+")";
    const b=el("div","bar"),i=el("i");i.style.width=Math.round(p/a.length*100)+"%";b.append(i);
    d.append(el("div","n","🏠 "+k),el("div","a",inr(t)),b,el("div","sub",a.length+" customers · "+p+" paid · "+(a.length-p)+" pending"));
-   d.onclick=()=>{street=k;render()};g.append(d)});
+   d.onclick=()=>{street=k;flt="all";pushNav();render()};g.append(d)});
   v.append(g);if(!C.length)v.append(el("div","empty","No customers yet.\nTap the + button to add your first one."));return;
  }
  const list=base.filter(c=>(!q||[c.name,c.stb,c.phone,c.wa,c.street].join(" ").toLowerCase().includes(q))&&(flt==="all"||(flt==="paid")===isPaid(c)));
@@ -338,7 +338,7 @@ function fsave(c){c.id=c.id||"f"+Date.now().toString(36)+Math.random().toString(
 function fremove(id){F=F.filter(x=>x.id!==id);if(db)db.doc("ftth/"+id).delete();render()}
 const fMsg=(c,a)=>a>0?"Hello "+(c.nick||c.name)+" 👋\nYour BSNL FTTH bill for "+monthName()+" is ready.\n\n💰 Amount due: ₹"+a+(c.plan?"\n🌐 Plan: "+c.plan+(c.speed?" · "+c.speed:""):"")+"\n\nPlease pay using the QR picture sent above"+(S.qr?" and write CT"+code(c)+" in the note":"")+".\nThank you! – "+(S.biz||"BSNL FTTH"):"Hello "+(c.nick||c.name)+", we received your BSNL FTTH payment for "+monthName()+". Thank you! – "+(S.biz||"BSNL FTTH");
 const detailMsg=(c,a)=>c.kind==="ftth"?fMsg(c,a):detailMsgCable(c,a);
-function setMode(m){mode=m;try{localStorage.setItem("ctvMode",m)}catch(e){}street=null;fstreet=null;flt="all";render()}
+function setMode(m){mode=m;try{localStorage.setItem("ctvMode",m)}catch(e){}street=null;fstreet=null;flt="all";pushNav();render()}
 $("mCable").onclick=()=>setMode("cable");$("mFtth").onclick=()=>setMode("ftth");$("swap").onclick=()=>setMode(mode==="ftth"?"cable":"ftth");
 function renderFtth(){
  const q=$("q").value.toLowerCase().trim(),v=$("view");v.textContent="";
@@ -354,7 +354,7 @@ function renderFtth(){
   Object.keys(m).sort().forEach(k=>{const a=m[k],d=el("div","st");
    d.style.background="linear-gradient(135deg,"+GR[hs(k)%GR.length]+")";
    d.append(el("div","n","🏠 "+k),el("div","sub",a.length+" customer"+(a.length===1?"":"s")));
-   d.onclick=()=>{fstreet=k;render()};g.append(d)});
+   d.onclick=()=>{fstreet=k;pushNav();render()};g.append(d)});
   v.append(g);
   if(!Object.keys(m).length)v.append(el("div","empty","No streets yet.\nTap + to create a street, then open it and tap + to add customers."));
   return;
@@ -422,6 +422,25 @@ $("lockOut").onclick=()=>{localStorage.removeItem(LK);hideLock();try{firebase.au
 let hiddenAt=0;
 document.addEventListener("visibilitychange",()=>{if(document.hidden){hiddenAt=Date.now()}else if(hiddenAt&&Date.now()-hiddenAt>60000&&db){hiddenAt=0;maybeLock()}});
 refreshLockBtn();
+let navBusy=false;
+const snapNav=()=>({mode,street,fstreet});
+let lastNavKey=JSON.stringify(snapNav());
+function pushNav(){const st=snapNav(),k=JSON.stringify(st);if(k===lastNavKey)return;lastNavKey=k;history.pushState({nav:st},"")}
+function navBack(){if(history.state&&history.state.nav&&(history.state.nav.street||history.state.nav.fstreet))history.back();else{street=null;fstreet=null;render()}}
+const _showModal=HTMLDialogElement.prototype.showModal;
+HTMLDialogElement.prototype.showModal=function(){_showModal.call(this);if(!navBusy)history.pushState({nav:snapNav(),dlg:this.id},"")};
+document.querySelectorAll("dialog").forEach(d=>d.addEventListener("close",()=>{if(!navBusy&&history.state&&history.state.dlg===d.id)history.back()}));
+window.addEventListener("popstate",e=>{
+ navBusy=true;
+ document.querySelectorAll("dialog[open]").forEach(d=>d.close());
+ document.querySelectorAll('div[style*="z-index:3000"]').forEach(x=>x.remove());
+ navBusy=false;
+ const st=(e.state&&e.state.nav)||{mode,street:null,fstreet:null};
+ mode=st.mode||mode;street=st.street||null;fstreet=st.fstreet||null;
+ try{localStorage.setItem("ctvMode",mode)}catch(err){}
+ lastNavKey=JSON.stringify(snapNav());render();
+});
+history.replaceState({nav:snapNav()},"");
 function histBlocks(c,b,bl){
  const keys=[...new Set([...Object.keys(c.pays||{}),...Object.keys(c.paid||{}),ym()])].sort().reverse();
  keys.forEach(k=>{const got=paidFor(c,k),st=bl>0&&got>=bl?"PAID":got>0?"PART PAID":"UNPAID";
@@ -508,7 +527,7 @@ $("save").onclick=()=>{const n=$("fn").value.trim();if(!n){$("fn").focus();retur
  save({...old,id:editId||undefined,name:n,street:streetVal(),stb:$("fb").value.trim(),phone:$("fp").value.trim(),wa:$("fw").value.trim(),pkg:$("fk").value,custom:+$("fc").value||0,discount:+$("fd").value||0,paid:old.paid||{}});$("dlg").close()};
 $("del").onclick=()=>{if($("del").dataset.s==="1"){remove(editId);$("dlg").close()}else{$("del").dataset.s="1";$("del").textContent="Tap again to confirm"}};
 $("dlg").addEventListener("close",()=>{$("del").dataset.s="";$("del").textContent="Delete"});
-$("back").onclick=()=>{if(mode==="ftth")fstreet=null;else street=null;flt="all";render()};$("ym").onchange=render;$("q").oninput=render;
+$("back").onclick=()=>navBack();$("ym").onchange=render;$("q").oninput=render;
 $("theme").onclick=()=>{const r=document.documentElement,d=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);r.dataset.theme=d?"light":"dark"};
 try{const s=localStorage.getItem("ctv");if(s)C=JSON.parse(s)}catch(e){}
 render();
